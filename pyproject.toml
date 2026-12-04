@@ -21,6 +21,8 @@ dependencies = [
     "opentelemetry-api==1.28.2",
     "opentelemetry-sdk==1.28.2",
     "opentelemetry-instrumentation-fastapi==0.49b2",
+    "celery==5.4.0",
+    "python-multipart==0.0.17",
 ]
 
 [project.optional-dependencies]

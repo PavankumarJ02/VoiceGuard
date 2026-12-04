@@ -22,15 +22,59 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: str = "INFO"
 
+    # Security: default is for local dev/test only; override via API_KEY env var.
+    api_key: str = Field(default="dev-voiceguard-api-key-change-me", min_length=8)
+
     database_url: str = Field(
         default="postgresql+psycopg://voiceguard:voiceguard@localhost:5432/voiceguard",
     )
     redis_url: str = Field(default="redis://localhost:6379/0")
 
+    celery_broker_url: str = Field(default="redis://localhost:6379/0")
+    celery_result_backend: str = Field(default="redis://localhost:6379/1")
+    celery_max_retries: int = Field(default=3, ge=0, le=20)
+    celery_retry_backoff_seconds: int = Field(default=5, ge=1, le=300)
+
+    audio_storage_dir: str = Field(default="./storage/audio")
+    max_request_body_bytes: int = Field(default=26_214_400, ge=1024)
+    max_audio_bytes: int = Field(default=26_214_400, ge=1024)
+    max_transcript_bytes: int = Field(default=1_048_576, ge=256)
+    max_transcript_segments: int = Field(default=5000, ge=1)
+
+    allowed_languages: str = "en,en-US,en-GB,hi,hi-IN"
+    allowed_audio_extensions: str = ".wav,.mp3,.m4a,.ogg,.flac,.webm"
+    allowed_audio_mime_types: str = (
+        "audio/wav,audio/x-wav,audio/wave,audio/mpeg,audio/mp3,"
+        "audio/mp4,audio/m4a,audio/ogg,audio/flac,audio/webm"
+    )
+
     otel_service_name: str = "voiceguard-api"
     otel_enabled: bool = True
 
     readiness_check_timeout_seconds: float = Field(default=2.0, gt=0.0, le=30.0)
+
+    @property
+    def allowed_languages_set(self) -> set[str]:
+        """Normalized set of allowed language codes."""
+        return {item.strip().lower() for item in self.allowed_languages.split(",") if item.strip()}
+
+    @property
+    def allowed_audio_extensions_set(self) -> set[str]:
+        """Normalized set of allowed lowercase file extensions."""
+        return {
+            item.strip().lower()
+            for item in self.allowed_audio_extensions.split(",")
+            if item.strip()
+        }
+
+    @property
+    def allowed_audio_mime_types_set(self) -> set[str]:
+        """Normalized set of allowed lowercase MIME types."""
+        return {
+            item.strip().lower()
+            for item in self.allowed_audio_mime_types.split(",")
+            if item.strip()
+        }
 
 
 @lru_cache(maxsize=1)

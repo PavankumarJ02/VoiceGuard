@@ -10,3 +10,7 @@ build/
 .env
 .coverage
 htmlcov/
+storage/
+*.db
+*.sqlite
+*.sqlite3
