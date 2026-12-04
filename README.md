@@ -20,6 +20,10 @@ AI Voice Agent Safety and Compliance Monitoring Platform.
   - Filtered violation investigation (`GET /api/v1/violations`) and detailed violation view (`GET /api/v1/violations/{violation_id}`) with bounded transcript context and direct violation/evaluation audit events.
   - Append-only human review decisions (`POST /api/v1/violations/{violation_id}/review`) with explicit `pending_review`, `confirmed`, `dismissed`, `escalated` states and CAS revision safety.
   - Failed/stale job inspection (`GET /api/v1/jobs`) and CAS-guarded retry recovery (`POST /api/v1/jobs/{job_id}/retry`).
+- **Phase 5 — Enterprise Monitoring Dashboard (`frontend/`):**
+  - Read-only SQL-aggregated analytics endpoints under `/api/v1/dashboard/*` (`overview`, `calls`, `calls/{call_id}`, `system-health`, `benchmarks`).
+  - Next.js 15 + TypeScript + Tailwind CSS dashboard (`Overview`, `Call Explorer`, `Call Investigation`, `Policy Management`, `System Health`, `Benchmark Reports`).
+  - Server-side BFF proxy (`/api/bff/*`) using `VOICEGUARD_DASHBOARD_ROLE` and server-only role API keys; production deployments must use real OIDC/SSO identity and authorization.
 
 ## Local Setup (Python 3.12 + `uv`)
 

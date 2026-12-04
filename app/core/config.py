@@ -38,6 +38,7 @@ class Settings(BaseSettings):
 
     celery_broker_url: str = Field(default="redis://localhost:6379/0")
     celery_result_backend: str = Field(default="redis://localhost:6379/1")
+    celery_queue_name: str = Field(default="celery", min_length=1)
     celery_max_retries: int = Field(default=3, ge=0, le=20)
     celery_retry_backoff_seconds: int = Field(default=5, ge=1, le=300)
 
