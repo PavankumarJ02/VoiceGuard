@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { PlusCircle, Shield } from "lucide-react";
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateNotice";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -105,53 +106,71 @@ export default function PoliciesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Policy Management</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Policies are strictly versioned and immutable. Creating a policy with an existing key
-          publishes a new immutable version while preserving historical evaluations.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-slate-900 bg-slate-950 p-6 text-white shadow-lg">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <Shield className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="text-3xl font-black tracking-tight">Policy Management</h1>
+            <p className="mt-1 max-w-2xl text-sm font-medium text-slate-300">
+              Policies are strictly versioned and immutable. Publishing with an existing key creates
+              a new immutable version while preserving historical evaluations.
+            </p>
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-700 bg-slate-900 px-5 py-3 text-right">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Active Policies
+          </p>
+          <p className="text-3xl font-black tabular-nums text-white">
+            {policies.filter((p) => p.is_active).length}
+          </p>
+        </div>
       </div>
 
       {session?.canManagePolicies && (
         <form
           onSubmit={handleCreate}
-          className="space-y-3 rounded-lg border border-slate-200 bg-white p-5"
+          className="space-y-4 rounded-2xl border-2 border-slate-200 bg-white p-6 shadow-sm"
         >
-          <h2 className="text-base font-semibold text-slate-900">Create Policy Version</h2>
+          <div className="flex items-center gap-2">
+            <PlusCircle className="h-5 w-5 text-blue-600" aria-hidden="true" />
+            <h2 className="text-lg font-black text-slate-950">Create Policy Version</h2>
+          </div>
           {actionError && <ErrorState message={actionError} />}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="flex flex-col text-xs font-medium text-slate-700">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <label className="flex flex-col text-xs font-bold uppercase tracking-wider text-slate-600">
               Policy Key
               <input
                 type="text"
                 value={policyKey}
                 onChange={(e) => setPolicyKey(e.target.value)}
                 placeholder="e.g. no-financial-guarantees"
-                className="mt-1 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1.5 rounded-lg border-2 border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-700">
+            <label className="flex flex-col text-xs font-bold uppercase tracking-wider text-slate-600">
               Policy Name
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="No Financial Guarantees"
-                className="mt-1 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1.5 rounded-lg border-2 border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-700">
+            <label className="flex flex-col text-xs font-bold uppercase tracking-wider text-slate-600">
               Rule ID
               <input
                 type="text"
                 value={ruleId}
                 onChange={(e) => setRuleId(e.target.value)}
                 placeholder="no-guaranteed-returns"
-                className="mt-1 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1.5 rounded-lg border-2 border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-700">
+            <label className="flex flex-col text-xs font-bold uppercase tracking-wider text-slate-600">
               Rule Type
               <select
                 value={ruleType}
@@ -163,21 +182,21 @@ export default function PoliciesPage() {
                       | "prohibited_pii_requests"
                   )
                 }
-                className="mt-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                className="mt-1.5 rounded-lg border-2 border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               >
                 <option value="prohibited_phrases">prohibited_phrases</option>
                 <option value="mandatory_disclosures">mandatory_disclosures</option>
                 <option value="prohibited_pii_requests">prohibited_pii_requests</option>
               </select>
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-700">
+            <label className="flex flex-col text-xs font-bold uppercase tracking-wider text-slate-600">
               Severity
               <select
                 value={severity}
                 onChange={(e) =>
                   setSeverity(e.target.value as "low" | "medium" | "high" | "critical")
                 }
-                className="mt-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                className="mt-1.5 rounded-lg border-2 border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               >
                 <option value="critical">critical</option>
                 <option value="high">high</option>
@@ -185,31 +204,31 @@ export default function PoliciesPage() {
                 <option value="low">low</option>
               </select>
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-700">
+            <label className="flex flex-col text-xs font-bold uppercase tracking-wider text-slate-600">
               Patterns (comma-separated)
               <input
                 type="text"
                 value={patterns}
                 onChange={(e) => setPatterns(e.target.value)}
                 placeholder="guaranteed return, zero risk"
-                className="mt-1 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1.5 rounded-lg border-2 border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </label>
           </div>
-          <div className="flex items-end gap-3">
-            <label className="flex flex-1 flex-col text-xs font-medium text-slate-700">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex min-w-[240px] flex-1 flex-col text-xs font-bold uppercase tracking-wider text-slate-600">
               Description
               <input
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Rule rationale"
-                className="mt-1 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="mt-1.5 rounded-lg border-2 border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </label>
             <button
               type="submit"
-              className="rounded-md bg-indigo-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-800"
+              className="rounded-xl bg-slate-950 px-6 py-2.5 text-sm font-extrabold text-white shadow transition hover:bg-blue-700"
             >
               Publish Version
             </button>
@@ -228,52 +247,60 @@ export default function PoliciesPage() {
               description="A compliance administrator can publish versioned safety policies."
             />
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
-                  <tr>
-                    <th className="px-4 py-3">Policy Key</th>
-                    <th className="px-4 py-3">Name</th>
-                    <th className="px-4 py-3">Version</th>
-                    <th className="px-4 py-3">Rules</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Created (UTC)</th>
-                    {session?.canManagePolicies && <th className="px-4 py-3">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {policies.map((p) => (
-                    <tr key={p.id} className="border-b border-slate-100">
-                      <td className="px-4 py-3 font-mono text-xs font-semibold">{p.policy_key}</td>
-                      <td className="px-4 py-3">{p.name}</td>
-                      <td className="px-4 py-3">v{p.version}</td>
-                      <td className="px-4 py-3 text-xs">
-                        {p.definition.rules.map((r) => (
-                          <div key={r.rule_id} className="flex items-center gap-1.5">
-                            <span>{r.rule_id}</span>
-                            <StatusBadge value={r.severity} />
-                          </div>
-                        ))}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge value={p.is_active ? "active" : "dismissed"} />
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs">{p.created_at}</td>
-                      {session?.canManagePolicies && (
-                        <td className="px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() => handleToggle(p.id, !p.is_active)}
-                            className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-100"
-                          >
-                            {p.is_active ? "Deactivate" : "Activate"}
-                          </button>
-                        </td>
-                      )}
+            <div className="overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b-2 border-slate-200 bg-slate-100 text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                    <tr>
+                      <th className="px-5 py-3.5">Policy Key</th>
+                      <th className="px-5 py-3.5">Name</th>
+                      <th className="px-5 py-3.5">Version</th>
+                      <th className="px-5 py-3.5">Rules</th>
+                      <th className="px-5 py-3.5">Status</th>
+                      <th className="px-5 py-3.5">Created (UTC)</th>
+                      {session?.canManagePolicies && <th className="px-5 py-3.5">Actions</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {policies.map((p) => (
+                      <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="px-5 py-4 font-mono text-xs font-extrabold text-slate-950">
+                          {p.policy_key}
+                        </td>
+                        <td className="px-5 py-4 font-bold text-slate-900">{p.name}</td>
+                        <td className="px-5 py-4 font-extrabold text-blue-700">v{p.version}</td>
+                        <td className="px-5 py-4 text-xs">
+                          <div className="space-y-1.5">
+                            {p.definition.rules.map((r) => (
+                              <div key={r.rule_id} className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-slate-800">{r.rule_id}</span>
+                                <StatusBadge value={r.severity} />
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-5 py-4">
+                          <StatusBadge value={p.is_active ? "active" : "dismissed"} />
+                        </td>
+                        <td className="px-5 py-4 font-mono text-xs font-semibold text-slate-600">
+                          {p.created_at}
+                        </td>
+                        {session?.canManagePolicies && (
+                          <td className="px-5 py-4">
+                            <button
+                              type="button"
+                              onClick={() => handleToggle(p.id, !p.is_active)}
+                              className="rounded-lg border-2 border-slate-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-800 transition hover:bg-slate-100"
+                            >
+                              {p.is_active ? "Deactivate" : "Activate"}
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </>

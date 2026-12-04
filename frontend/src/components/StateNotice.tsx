@@ -7,9 +7,9 @@ export function LoadingState({ label = "Loading VoiceGuard data..." }: { label?:
     <div
       role="status"
       aria-live="polite"
-      className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white p-8 text-sm text-slate-600"
+      className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-slate-200 bg-white p-12 text-base font-bold text-slate-700 shadow-sm"
     >
-      <Loader2 className="h-4 w-4 animate-spin text-slate-500" aria-hidden="true" />
+      <Loader2 className="h-8 w-8 animate-spin text-blue-600" aria-hidden="true" />
       <span>{label}</span>
     </div>
   );
@@ -26,18 +26,20 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
+      className="flex items-start gap-4 rounded-2xl border-2 border-rose-400 bg-rose-50 p-5 text-rose-950 shadow-sm"
     >
-      {isAuth ? (
-        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
-      ) : (
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
-      )}
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white">
+        {isAuth ? (
+          <Lock className="h-5 w-5" aria-hidden="true" />
+        ) : (
+          <AlertCircle className="h-5 w-5" aria-hidden="true" />
+        )}
+      </div>
       <div>
-        <p className="font-semibold">
+        <p className="text-base font-extrabold">
           {isAuth ? "Authorization required" : "Unable to load data"}
         </p>
-        <p className="mt-0.5 text-rose-800">{message}</p>
+        <p className="mt-1 text-sm font-medium text-rose-900">{message}</p>
       </div>
     </div>
   );
@@ -51,10 +53,12 @@ export function EmptyState({
   description: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
-      <Inbox className="h-8 w-8 text-slate-400" aria-hidden="true" />
-      <h3 className="mt-3 text-sm font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-slate-600">{description}</p>
+    <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-white p-12 text-center shadow-sm">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+        <Inbox className="h-8 w-8" aria-hidden="true" />
+      </div>
+      <h3 className="mt-4 text-lg font-extrabold text-slate-950">{title}</h3>
+      <p className="mt-1.5 max-w-lg text-sm font-medium text-slate-600">{description}</p>
     </div>
   );
 }

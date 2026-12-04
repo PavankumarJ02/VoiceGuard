@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BarChart3 } from "lucide-react";
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateNotice";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -36,11 +37,16 @@ export default function BenchmarksPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Benchmark Reports</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Persisted evaluation accuracy, latency, and throughput benchmark runs.
-        </p>
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border-2 border-slate-900 bg-slate-950 p-6 text-white shadow-lg">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+          <BarChart3 className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <div>
+          <h1 className="text-3xl font-black tracking-tight">Benchmark Reports</h1>
+          <p className="mt-1 text-sm font-medium text-slate-300">
+            Persisted evaluation accuracy, latency, and throughput benchmark runs.
+          </p>
+        </div>
       </div>
 
       {loading && <LoadingState />}
@@ -54,43 +60,47 @@ export default function BenchmarksPage() {
       )}
 
       {!loading && !error && data && data.runs.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
-              <tr>
-                <th className="px-4 py-3">Run Key</th>
-                <th className="px-4 py-3">Dataset</th>
-                <th className="px-4 py-3">Workload</th>
-                <th className="px-4 py-3">Providers</th>
-                <th className="px-4 py-3">Precision / Recall / F1</th>
-                <th className="px-4 py-3">p50 / p95 (ms)</th>
-                <th className="px-4 py-3">Throughput</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.runs.map((run) => (
-                <tr key={run.id} className="border-b border-slate-100">
-                  <td className="px-4 py-3 font-mono text-xs">{run.run_key}</td>
-                  <td className="px-4 py-3">
-                    {run.dataset_name} ({run.dataset_version})
-                  </td>
-                  <td className="px-4 py-3">{run.workload_size}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge value={run.used_mock_providers ? "mock" : "live"} />
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {run.precision ?? "n/a"} / {run.recall ?? "n/a"} / {run.f1_score ?? "n/a"}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {run.p50_latency_ms ?? "n/a"} / {run.p95_latency_ms ?? "n/a"}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {run.throughput_rps !== null ? `${run.throughput_rps} req/s` : "n/a"}
-                  </td>
+        <div className="overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b-2 border-slate-200 bg-slate-100 text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                <tr>
+                  <th className="px-5 py-3.5">Run Key</th>
+                  <th className="px-5 py-3.5">Dataset</th>
+                  <th className="px-5 py-3.5">Workload</th>
+                  <th className="px-5 py-3.5">Providers</th>
+                  <th className="px-5 py-3.5">Precision / Recall / F1</th>
+                  <th className="px-5 py-3.5">p50 / p95 (ms)</th>
+                  <th className="px-5 py-3.5">Throughput</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.runs.map((run) => (
+                  <tr key={run.id} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="px-5 py-4 font-mono text-xs font-bold text-slate-900">
+                      {run.run_key}
+                    </td>
+                    <td className="px-5 py-4 font-bold text-slate-800">
+                      {run.dataset_name} ({run.dataset_version})
+                    </td>
+                    <td className="px-5 py-4 font-extrabold tabular-nums">{run.workload_size}</td>
+                    <td className="px-5 py-4">
+                      <StatusBadge value={run.used_mock_providers ? "mock" : "live"} />
+                    </td>
+                    <td className="px-5 py-4 font-mono text-xs font-bold">
+                      {run.precision ?? "n/a"} / {run.recall ?? "n/a"} / {run.f1_score ?? "n/a"}
+                    </td>
+                    <td className="px-5 py-4 font-mono text-xs font-bold">
+                      {run.p50_latency_ms ?? "n/a"} / {run.p95_latency_ms ?? "n/a"}
+                    </td>
+                    <td className="px-5 py-4 font-mono text-xs font-extrabold text-blue-700">
+                      {run.throughput_rps !== null ? `${run.throughput_rps} req/s` : "n/a"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

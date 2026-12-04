@@ -6,10 +6,11 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   BarChart3,
-  FileCheck2,
   LayoutDashboard,
   PhoneCall,
   Shield,
+  ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 
 import { fetchSession } from "@/lib/api";
@@ -22,6 +23,12 @@ const NAV_ITEMS = [
   { href: "/system-health", label: "System Health", icon: Activity },
   { href: "/benchmarks", label: "Benchmarks", icon: BarChart3 },
 ];
+
+const ROLE_LABELS: Record<string, string> = {
+  compliance_reviewer: "Compliance Reviewer",
+  compliance_admin: "Compliance Admin",
+  system_admin: "System Admin",
+};
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -41,23 +48,32 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <FileCheck2 className="h-6 w-6 text-indigo-700" aria-hidden="true" />
-            <div>
-              <span className="text-base font-bold tracking-tight text-slate-900">
-                VoiceGuard
-              </span>
-              <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                Compliance Monitor
-              </span>
-            </div>
-          </div>
+  const roleLabel = session?.role ? ROLE_LABELS[session.role] || session.role : "Connecting...";
 
-          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1">
+  return (
+    <div className="min-h-screen bg-[#f1f3f7] text-slate-950">
+      <header className="sticky top-0 z-30 border-b-4 border-blue-600 bg-slate-950 text-white shadow-lg">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-3 group focus:outline-none">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md ring-2 ring-blue-400/40 transition-transform group-hover:scale-105">
+              <ShieldCheck className="h-6 w-6 stroke-[2.4]" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xl font-black tracking-tight text-white">
+                  VOICEGUARD
+                </span>
+                <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/40">
+                  Live Desk
+                </span>
+              </div>
+              <p className="text-xs font-medium text-slate-400">
+                Enterprise Voice Safety &amp; Compliance Operations
+              </p>
+            </div>
+          </Link>
+
+          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1.5">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive =
@@ -66,29 +82,32 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold tracking-tight transition-all focus:outline-none focus:ring-2 focus:ring-blue-400 ${
                     isActive
-                      ? "bg-indigo-50 text-indigo-800"
-                      : "text-slate-700 hover:bg-slate-100"
+                      ? "bg-blue-600 text-white shadow-md ring-1 ring-blue-400"
+                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
                   }`}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <Icon className="h-4 w-4 stroke-[2.3]" aria-hidden="true" />
                   <span>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="text-xs text-slate-600">
-            Role:{" "}
-            <span className="font-semibold text-slate-900">
-              {session?.role || "resolving..."}
-            </span>
+          <div className="flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2">
+            <UserCheck className="h-4 w-4 text-blue-400" aria-hidden="true" />
+            <div className="text-left leading-tight">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Signed In As
+              </p>
+              <p className="text-xs font-extrabold text-white">{roleLabel}</p>
+            </div>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>
     </div>
   );
 }

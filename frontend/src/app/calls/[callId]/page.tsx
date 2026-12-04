@@ -1,7 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import {
+  AlertOctagon,
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardList,
+  MessageSquareWarning,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 
 import { ErrorState, LoadingState } from "@/components/StateNotice";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -85,67 +95,115 @@ export default function CallInvestigationPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
+      <Link
+        href="/calls"
+        className="inline-flex items-center gap-1.5 text-sm font-extrabold text-blue-700 hover:underline"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <span>Back to Call Explorer</span>
+      </Link>
+
+      <section className="rounded-2xl border-2 border-slate-900 bg-slate-950 p-6 text-white shadow-lg">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-slate-900">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-blue-400">
+              Case Investigation Workspace
+            </p>
+            <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
               Call Investigation: {data.external_call_id}
             </h1>
-            <p className="mt-1 font-mono text-xs text-slate-500">
+            <p className="mt-1.5 font-mono text-xs text-slate-400">
               ID: {data.id} | Trace: {data.trace_id}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge value={data.status} />
             <StatusBadge value={data.aggregate_outcome} />
           </div>
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+
+        <dl className="mt-6 grid grid-cols-2 gap-4 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm sm:grid-cols-4">
           <div>
-            <dt className="text-xs text-slate-500">Agent ID</dt>
-            <dd className="font-medium">{data.agent_id}</dd>
+            <dt className="text-xs font-bold uppercase tracking-wider text-slate-400">Agent ID</dt>
+            <dd className="mt-1 text-base font-extrabold text-white">{data.agent_id}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Source Type</dt>
-            <dd className="font-medium">{data.source_type}</dd>
+            <dt className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Source Type
+            </dt>
+            <dd className="mt-1 text-base font-extrabold text-white">{data.source_type}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Language</dt>
-            <dd className="font-medium">{data.language || "unknown"}</dd>
+            <dt className="text-xs font-bold uppercase tracking-wider text-slate-400">Language</dt>
+            <dd className="mt-1 text-base font-extrabold text-white">
+              {data.language || "unknown"}
+            </dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Timestamp (UTC)</dt>
-            <dd className="font-mono text-xs">{data.conversation_timestamp}</dd>
+            <dt className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Timestamp (UTC)
+            </dt>
+            <dd className="mt-1 font-mono text-xs font-bold text-slate-200">
+              {data.conversation_timestamp}
+            </dd>
           </div>
         </dl>
-      </div>
+      </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-semibold text-slate-900">Transcript Evidence</h2>
+      <section className="rounded-2xl border-2 border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+            <MessageSquareWarning className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-lg font-black text-slate-950">Transcript Evidence</h2>
+            <p className="text-xs font-medium text-slate-500">
+              Segments triggering policy rules are highlighted in crimson
+            </p>
+          </div>
+        </div>
+
         {data.transcript_segments.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">No transcript segments attached.</p>
+          <p className="mt-4 text-sm font-semibold text-slate-500">
+            No transcript segments attached.
+          </p>
         ) : (
-          <div className="mt-3 space-y-2">
+          <div className="mt-5 space-y-3">
             {data.transcript_segments.map((seg) => {
               const isEvidence = highlightedSegments.has(seg.segment_index);
               return (
                 <div
                   key={seg.segment_index}
-                  className={`rounded-md border p-3 text-sm ${
+                  className={`rounded-xl border-2 p-4 text-sm ${
                     isEvidence
-                      ? "border-rose-300 bg-rose-50"
+                      ? "border-rose-500 bg-rose-50 shadow-sm"
                       : "border-slate-200 bg-slate-50"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span className="font-semibold uppercase">
-                      [{seg.segment_index}] {seg.speaker}
-                    </span>
-                    <span className="font-mono">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-md px-2.5 py-0.5 text-xs font-black uppercase tracking-wider ${
+                          isEvidence
+                            ? "bg-rose-600 text-white"
+                            : "bg-slate-900 text-white"
+                        }`}
+                      >
+                        [{seg.segment_index}] {seg.speaker}
+                      </span>
+                      {isEvidence && (
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-rose-700">
+                          Flagged Evidence Segment
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-xs font-bold text-slate-500">
                       {seg.start_ms ?? 0}ms – {seg.end_ms ?? 0}ms
                     </span>
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-slate-900">{seg.text}</p>
+                  <p className="mt-2.5 whitespace-pre-wrap text-base font-semibold leading-relaxed text-slate-950">
+                    {seg.text}
+                  </p>
                 </div>
               );
             })}
@@ -154,14 +212,22 @@ export default function CallInvestigationPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-base font-semibold text-slate-900">
-          Violations &amp; Human Review ({data.violations.length})
-        </h2>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+            <AlertOctagon className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <h2 className="text-xl font-black text-slate-950">
+            Violations &amp; Human Review ({data.violations.length})
+          </h2>
+        </div>
+
         {reviewError && <ErrorState message={reviewError} />}
+
         {data.violations.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
-            No policy violations persisted for this call.
-          </p>
+          <div className="flex items-center gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5 text-sm font-bold text-emerald-950">
+            <ShieldCheck className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+            <span>No policy violations persisted for this call.</span>
+          </div>
         ) : (
           data.violations.map((v) => {
             const latestSeq =
@@ -169,29 +235,36 @@ export default function CallInvestigationPage() {
                 ? v.review_decisions[v.review_decisions.length - 1].sequence_number
                 : 0;
             return (
-              <div key={v.id} className="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={v.id}
+                className="space-y-4 rounded-2xl border-2 border-slate-200 border-l-4 border-l-rose-600 bg-white p-6 shadow-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <span className="font-semibold text-slate-900">
+                    <h3 className="text-lg font-black text-slate-950">
                       {v.policy_key} (v{v.policy_version}) — {v.rule_id}
-                    </span>
-                    <span className="ml-2 text-xs text-slate-500">
+                    </h3>
+                    <p className="mt-0.5 text-xs font-bold text-slate-500">
                       Method: {v.detection_method} | Confidence:{" "}
                       {v.confidence !== null ? v.confidence.toFixed(2) : "n/a"}
-                    </span>
+                    </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <StatusBadge value={v.severity} />
                     <StatusBadge value={v.review_status} />
                   </div>
                 </div>
 
-                <p className="text-sm text-slate-800">{v.rationale}</p>
+                <p className="rounded-xl bg-slate-50 p-3.5 text-sm font-semibold text-slate-800">
+                  {v.rationale}
+                </p>
 
                 {v.review_decisions.length > 0 && (
-                  <div className="rounded bg-slate-50 p-3 text-xs">
-                    <p className="font-semibold text-slate-700">Review Decision History</p>
-                    <ul className="mt-1 space-y-1">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                    <p className="font-extrabold uppercase tracking-wider text-slate-700">
+                      Review Decision History
+                    </p>
+                    <ul className="mt-2 space-y-1.5 font-medium text-slate-800">
                       {v.review_decisions.map((d) => (
                         <li key={d.id}>
                           #{d.sequence_number} <strong>{d.decision}</strong> by {d.reviewer_id} (
@@ -204,37 +277,39 @@ export default function CallInvestigationPage() {
                 )}
 
                 {session?.canReview && (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap items-center gap-2.5 border-t-2 border-slate-100 pt-4">
                     <input
                       type="text"
                       aria-label={`Review comment for violation ${v.rule_id}`}
-                      placeholder="Optional review notes..."
+                      placeholder="Optional review notes for audit log..."
                       value={reviewNotes[v.id] || ""}
                       onChange={(e) =>
                         setReviewNotes((prev) => ({ ...prev, [v.id]: e.target.value }))
                       }
-                      className="min-w-[220px] flex-1 rounded border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="min-w-[240px] flex-1 rounded-xl border-2 border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => handleReview(v.id, "confirmed", v.review_status, latestSeq)}
-                      className="rounded bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white shadow transition hover:bg-emerald-800"
                     >
-                      Confirm
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      <span>Confirm</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleReview(v.id, "dismissed", v.review_status, latestSeq)}
-                      className="rounded bg-slate-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-700 px-4 py-2.5 text-sm font-extrabold text-white shadow transition hover:bg-slate-800"
                     >
-                      Dismiss
+                      <XCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Dismiss</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleReview(v.id, "escalated", v.review_status, latestSeq)}
-                      className="rounded bg-purple-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-purple-800"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-extrabold text-white shadow transition hover:bg-blue-800"
                     >
-                      Escalate
+                      <span>Escalate</span>
                     </button>
                   </div>
                 )}
@@ -244,25 +319,32 @@ export default function CallInvestigationPage() {
         )}
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-semibold text-slate-900">Chronological Audit Trail</h2>
-        <div className="mt-3 overflow-x-auto">
+      <section className="rounded-2xl border-2 border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+            <ClipboardList className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <h2 className="text-lg font-black text-slate-950">Chronological Audit Trail</h2>
+        </div>
+        <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 uppercase text-slate-500">
-                <th className="py-2">Timestamp (UTC)</th>
-                <th className="py-2">Event</th>
-                <th className="py-2">Actor</th>
-                <th className="py-2">Entity</th>
+              <tr className="border-b-2 border-slate-200 font-extrabold uppercase tracking-wider text-slate-500">
+                <th className="py-3">Timestamp (UTC)</th>
+                <th className="py-3">Event</th>
+                <th className="py-3">Actor</th>
+                <th className="py-3">Entity</th>
               </tr>
             </thead>
             <tbody>
               {data.audit_events.map((ev) => (
                 <tr key={ev.id} className="border-b border-slate-100">
-                  <td className="py-2 font-mono">{ev.created_at}</td>
-                  <td className="py-2 font-medium">{ev.event_type}</td>
-                  <td className="py-2">{ev.actor}</td>
-                  <td className="py-2 font-mono">{ev.entity_type || "call"}</td>
+                  <td className="py-3 font-mono font-semibold text-slate-600">{ev.created_at}</td>
+                  <td className="py-3 font-extrabold text-slate-900">{ev.event_type}</td>
+                  <td className="py-3 font-semibold text-slate-700">{ev.actor}</td>
+                  <td className="py-3 font-mono font-semibold text-slate-600">
+                    {ev.entity_type || "call"}
+                  </td>
                 </tr>
               ))}
             </tbody>

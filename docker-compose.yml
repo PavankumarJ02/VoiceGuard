@@ -111,7 +111,7 @@ services:
     container_name: voiceguard-dashboard
     environment:
       VOICEGUARD_API_URL: http://api:8000
-      VOICEGUARD_DASHBOARD_ROLE: ${VOICEGUARD_DASHBOARD_ROLE:-compliance_reviewer}
+      VOICEGUARD_DASHBOARD_ROLE: ${VOICEGUARD_DASHBOARD_ROLE:-compliance_admin}
       VOICEGUARD_REVIEWER_API_KEY: ${COMPLIANCE_REVIEWER_API_KEY:-demo-compliance-reviewer-key-change-me}
       VOICEGUARD_COMPLIANCE_ADMIN_API_KEY: ${COMPLIANCE_ADMIN_API_KEY:-demo-compliance-admin-key-change-me}
       VOICEGUARD_SYSTEM_ADMIN_API_KEY: ${SYSTEM_ADMIN_API_KEY:-demo-system-admin-key-change-me}

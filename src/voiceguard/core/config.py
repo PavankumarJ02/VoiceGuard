@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -74,6 +74,23 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str | None = None
 
     readiness_check_timeout_seconds: float = Field(default=2.0, gt=0.0, le=30.0)
+
+    @field_validator(
+        "system_admin_api_key",
+        "compliance_admin_api_key",
+        "compliance_reviewer_api_key",
+        "llm_api_url",
+        "llm_api_key",
+        "transcription_api_url",
+        "transcription_api_key",
+        "otel_exporter_otlp_endpoint",
+        mode="before",
+    )
+    @classmethod
+    def _empty_str_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @property
     def allowed_languages_set(self) -> set[str]:
