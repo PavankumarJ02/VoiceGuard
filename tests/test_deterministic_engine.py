@@ -2,9 +2,9 @@
 
 import uuid
 
-from app.models.enums import Severity
-from app.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
-from app.services.deterministic_engine import DeterministicPolicyEngine
+from voiceguard.models.enums import Severity
+from voiceguard.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
+from voiceguard.services.deterministic_engine import DeterministicPolicyEngine
 
 
 def test_prohibited_phrases_and_determinism_inv10() -> None:

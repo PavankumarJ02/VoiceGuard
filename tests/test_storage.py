@@ -8,8 +8,8 @@ import pytest
 from fastapi import HTTPException, UploadFile, status
 from starlette.datastructures import Headers
 
-from app.core.config import Settings
-from app.services.storage import LocalAudioStorageBackend, validate_and_read_audio
+from voiceguard.core.config import Settings
+from voiceguard.services.storage import LocalAudioStorageBackend, validate_and_read_audio
 
 
 def test_local_storage_saves_and_deletes_without_user_filename(tmp_path: Path) -> None:

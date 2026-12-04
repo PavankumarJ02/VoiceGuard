@@ -1,6 +1,6 @@
 """Tests for OpenTelemetry metric recording and strict PII-free label hygiene."""
 
-from app.core.metrics import (
+from voiceguard.core.metrics import (
     configure_metrics,
     record_evaluation_latency,
     record_ingestion_latency,

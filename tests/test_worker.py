@@ -8,11 +8,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.enums import AuditEventType, CallSourceType, CallStatus, JobStatus, JobType
-from app.models.foundation import AuditLog, Call, ProcessingJob
-from app.services.ingestion import compute_job_idempotency_key
-from app.worker.tasks import dispatch_pending_jobs, execute_processing_job
 from tests.conftest import FakeJobDispatcher
+from voiceguard.models.enums import AuditEventType, CallSourceType, CallStatus, JobStatus, JobType
+from voiceguard.models.foundation import AuditLog, Call, ProcessingJob
+from voiceguard.services.ingestion import compute_job_idempotency_key
+from voiceguard.worker.tasks import dispatch_pending_jobs, execute_processing_job
 
 
 def test_queue_failure_leaves_visible_recoverable_job_and_audit_event(

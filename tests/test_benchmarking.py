@@ -4,7 +4,7 @@ from fastapi import status
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.services.benchmarking import (
+from voiceguard.services.benchmarking import (
     BenchmarkRunner,
     compute_classification_metrics,
     persist_benchmark_run,

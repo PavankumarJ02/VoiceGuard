@@ -14,7 +14,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-voiceguard} -d ${POSTGRES_DB:-voiceguard}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   redis:
     image: redis:7-alpine
@@ -27,7 +27,22 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voiceguard-migrate
+    command: alembic upgrade head
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard}@postgres:5432/${POSTGRES_DB:-voiceguard}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
   api:
     build:
@@ -39,20 +54,40 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard}@postgres:5432/${POSTGRES_DB:-voiceguard}
       REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      AUDIO_STORAGE_DIR: /data/audio
+      API_KEY: ${API_KEY:-dev-voiceguard-api-key-change-me}
+      COMPLIANCE_ADMIN_API_KEY: ${COMPLIANCE_ADMIN_API_KEY:-demo-compliance-admin-key-change-me}
+      COMPLIANCE_REVIEWER_API_KEY: ${COMPLIANCE_REVIEWER_API_KEY:-demo-compliance-reviewer-key-change-me}
+      SYSTEM_ADMIN_API_KEY: ${SYSTEM_ADMIN_API_KEY:-demo-system-admin-key-change-me}
     ports:
       - "8000:8000"
+    volumes:
+      - audio_storage:/data/audio
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   worker:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: voiceguard-worker
-    command: celery -A app.worker.celery_app:celery_app worker --loglevel=INFO
+    command: celery -A voiceguard.worker.celery_app:celery_app worker --loglevel=INFO
     env_file:
       - .env.example
     environment:
@@ -60,12 +95,54 @@ services:
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
+      AUDIO_STORAGE_DIR: /data/audio
+    volumes:
+      - audio_storage:/data/audio
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
+
+  dashboard:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: voiceguard-dashboard
+    environment:
+      VOICEGUARD_API_URL: http://api:8000
+      VOICEGUARD_DASHBOARD_ROLE: ${VOICEGUARD_DASHBOARD_ROLE:-compliance_reviewer}
+      VOICEGUARD_REVIEWER_API_KEY: ${COMPLIANCE_REVIEWER_API_KEY:-demo-compliance-reviewer-key-change-me}
+      VOICEGUARD_COMPLIANCE_ADMIN_API_KEY: ${COMPLIANCE_ADMIN_API_KEY:-demo-compliance-admin-key-change-me}
+      VOICEGUARD_SYSTEM_ADMIN_API_KEY: ${SYSTEM_ADMIN_API_KEY:-demo-system-admin-key-change-me}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  sample-workflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voiceguard-sample-workflow
+    profiles: ["demo"]
+    command: python -m scripts.run_sample_workflow --base-url http://api:8000
+    environment:
+      PYTHONPATH: /app:/app/src
+      API_KEY: ${API_KEY:-dev-voiceguard-api-key-change-me}
+      COMPLIANCE_ADMIN_API_KEY: ${COMPLIANCE_ADMIN_API_KEY:-demo-compliance-admin-key-change-me}
+      COMPLIANCE_REVIEWER_API_KEY: ${COMPLIANCE_REVIEWER_API_KEY:-demo-compliance-reviewer-key-change-me}
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    restart: "no"
 
 volumes:
   postgres_data:
   redis_data:
+  audio_storage:

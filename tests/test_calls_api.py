@@ -7,9 +7,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.enums import AuditEventType, CallStatus, JobStatus
-from app.models.foundation import AudioAsset, AuditLog, Call, ProcessingJob, Transcript
 from tests.conftest import FakeJobDispatcher
+from voiceguard.models.enums import AuditEventType, CallStatus, JobStatus
+from voiceguard.models.foundation import AudioAsset, AuditLog, Call, ProcessingJob, Transcript
 
 
 def _valid_transcript_call_payload(external_id: str = "call-001") -> dict:

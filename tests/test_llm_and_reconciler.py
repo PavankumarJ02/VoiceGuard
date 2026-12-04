@@ -2,9 +2,9 @@
 
 import uuid
 
-from app.models.enums import EvaluationOutcome, Severity
-from app.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
-from app.schemas.evaluations import (
+from voiceguard.models.enums import EvaluationOutcome, Severity
+from voiceguard.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
+from voiceguard.schemas.evaluations import (
     DeterministicFinding,
     DeterministicResult,
     LLMEvaluationOutput,
@@ -12,12 +12,12 @@ from app.schemas.evaluations import (
     LLMFindingSchema,
     LLMProviderResponse,
 )
-from app.services.llm_evaluator import (
+from voiceguard.services.llm_evaluator import (
     DisabledLLMProvider,
     build_evaluation_prompt,
     validate_llm_output_and_evidence,
 )
-from app.services.reconciler import EvaluationReconciler, aggregate_call_outcome
+from voiceguard.services.reconciler import EvaluationReconciler, aggregate_call_outcome
 
 
 def test_evidence_validation_rejects_bad_segment_and_fabricated_excerpt() -> None:
@@ -163,12 +163,14 @@ def test_call_level_aggregation_precedence() -> None:
     assert aggregate_call_outcome([EvaluationOutcome.FLAGGED, EvaluationOutcome.COMPLIANT]) == (
         EvaluationOutcome.FLAGGED
     )
-    assert aggregate_call_outcome(
-        [EvaluationOutcome.EVALUATION_FAILED, EvaluationOutcome.COMPLIANT]
-    ) == EvaluationOutcome.EVALUATION_FAILED
-    assert aggregate_call_outcome(
-        [EvaluationOutcome.NEEDS_REVIEW, EvaluationOutcome.FLAGGED]
-    ) == EvaluationOutcome.NEEDS_REVIEW
+    assert (
+        aggregate_call_outcome([EvaluationOutcome.EVALUATION_FAILED, EvaluationOutcome.COMPLIANT])
+        == EvaluationOutcome.EVALUATION_FAILED
+    )
+    assert (
+        aggregate_call_outcome([EvaluationOutcome.NEEDS_REVIEW, EvaluationOutcome.FLAGGED])
+        == EvaluationOutcome.NEEDS_REVIEW
+    )
     assert aggregate_call_outcome([EvaluationOutcome.COMPLIANT, EvaluationOutcome.COMPLIANT]) == (
         EvaluationOutcome.COMPLIANT
     )

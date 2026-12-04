@@ -3,7 +3,7 @@
 from fastapi import status
 from fastapi.testclient import TestClient
 
-from app.api.routes.health import get_postgres_checker, get_redis_checker
+from voiceguard.api.routes.health import get_postgres_checker, get_redis_checker
 
 
 def test_health_returns_ok(client: TestClient) -> None:

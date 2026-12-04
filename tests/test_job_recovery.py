@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.enums import AuditEventType, JobStatus
-from app.models.foundation import AuditLog, ProcessingJob
 from tests.conftest import FakeJobDispatcher
+from voiceguard.models.enums import AuditEventType, JobStatus
+from voiceguard.models.foundation import AuditLog, ProcessingJob
 
 
 def _create_enqueue_failed_job(

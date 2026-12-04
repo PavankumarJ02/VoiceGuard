@@ -6,10 +6,10 @@ from fastapi import status
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.routes.health import get_postgres_checker, get_redis_checker
-from app.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
-from app.worker.tasks import execute_processing_job
 from tests.test_evaluation_pipeline import DeterministicMockLLMProvider
+from voiceguard.api.routes.health import get_postgres_checker, get_redis_checker
+from voiceguard.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
+from voiceguard.worker.tasks import execute_processing_job
 
 
 def test_overview_empty_and_invalid_date_range(

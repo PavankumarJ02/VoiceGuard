@@ -10,8 +10,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.db.session import get_session_factory
-from app.services.benchmarking import BenchmarkRunner, persist_benchmark_run
+from voiceguard.db.session import get_session_factory
+from voiceguard.services.benchmarking import BenchmarkRunner, persist_benchmark_run
 
 WORKLOAD_TARGETS = {
     "smoke": 10,

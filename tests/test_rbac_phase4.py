@@ -5,7 +5,7 @@ import uuid
 from fastapi import status
 from fastapi.testclient import TestClient
 
-from app.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
+from voiceguard.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
 
 
 def test_cross_role_access_denied_with_403(
@@ -38,10 +38,7 @@ def test_cross_role_access_denied_with_403(
         ).status_code
         == status.HTTP_403_FORBIDDEN
     )
-    assert (
-        client.get("/api/v1/jobs", headers=auth_headers).status_code
-        == status.HTTP_403_FORBIDDEN
-    )
+    assert client.get("/api/v1/jobs", headers=auth_headers).status_code == status.HTTP_403_FORBIDDEN
 
     # Compliance reviewer can list violations/policies, but cannot create policies or retry jobs
     assert (
@@ -80,8 +77,7 @@ def test_cross_role_access_denied_with_403(
 
     # System admin can list jobs, but cannot create policies or submit review decisions
     assert (
-        client.get("/api/v1/jobs", headers=system_admin_headers).status_code
-        == status.HTTP_200_OK
+        client.get("/api/v1/jobs", headers=system_admin_headers).status_code == status.HTTP_200_OK
     )
     assert (
         client.post(

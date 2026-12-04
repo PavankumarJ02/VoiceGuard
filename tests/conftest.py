@@ -11,13 +11,13 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.routes.calls import get_audio_storage, get_job_dispatcher
-from app.core.config import Settings, get_settings
-from app.db.base import Base
-from app.db.session import get_db
-from app.main import create_app
-from app.models import foundation  # noqa: F401
-from app.services.storage import LocalAudioStorageBackend
+from voiceguard.api.routes.calls import get_audio_storage, get_job_dispatcher
+from voiceguard.core.config import Settings, get_settings
+from voiceguard.db.base import Base
+from voiceguard.db.session import get_db
+from voiceguard.main import create_app
+from voiceguard.models import foundation  # noqa: F401
+from voiceguard.services.storage import LocalAudioStorageBackend
 
 
 @compiles(JSONB, "sqlite")

@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.enums import AuditEventType
-from app.models.foundation import AuditLog, Policy
+from voiceguard.models.enums import AuditEventType
+from voiceguard.models.foundation import AuditLog, Policy
 
 
 def _sample_policy_payload(policy_key: str = "no-guarantees") -> dict:

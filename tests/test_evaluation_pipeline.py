@@ -7,16 +7,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.enums import AuditEventType, EvaluationOutcome, JobStatus
-from app.models.foundation import AuditLog, Call, Evaluation, Violation
-from app.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
-from app.schemas.evaluations import (
+from voiceguard.models.enums import AuditEventType, EvaluationOutcome, JobStatus
+from voiceguard.models.foundation import AuditLog, Call, Evaluation, Violation
+from voiceguard.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
+from voiceguard.schemas.evaluations import (
     LLMEvaluationOutput,
     LLMExecutionStatus,
     LLMFindingSchema,
     LLMProviderResponse,
 )
-from app.worker.tasks import execute_processing_job
+from voiceguard.worker.tasks import execute_processing_job
 
 
 class DeterministicMockLLMProvider:
@@ -324,8 +324,9 @@ def test_evaluations_preserve_policy_version_snapshot_inv07(
         eval_row = session.scalar(select(Evaluation).where(Evaluation.call_id == call_id))
         assert eval_row is not None
         assert eval_row.policy_version == 1
-        assert eval_row.policy_snapshot_json["description"] == (
-            DEV_ONLY_SAMPLE_POLICIES[0]["definition"]["description"]
+        assert (
+            eval_row.policy_snapshot_json["description"]
+            == (DEV_ONLY_SAMPLE_POLICIES[0]["definition"]["description"])
         )
         # Re-running completed job does not overwrite or duplicate evaluations
         again = execute_processing_job(
@@ -334,7 +335,7 @@ def test_evaluations_preserve_policy_version_snapshot_inv07(
             llm_provider=DeterministicMockLLMProvider({}),
         )
         assert again["status"] == "already_completed"
-        from app.models.foundation import ProcessingJob
+        from voiceguard.models.foundation import ProcessingJob
 
         job = session.get(ProcessingJob, job_id)
         assert job is not None and job.status == JobStatus.COMPLETED.value

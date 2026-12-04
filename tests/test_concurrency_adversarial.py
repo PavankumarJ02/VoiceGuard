@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.foundation import Call, ProcessingJob, Transcript
+from voiceguard.models.foundation import Call, ProcessingJob, Transcript
 
 
 def test_concurrent_duplicate_submissions_create_single_call_and_job(
@@ -35,15 +35,11 @@ def test_concurrent_duplicate_submissions_create_single_call_and_job(
 
     with db_session_factory() as session:
         calls = list(
-            session.scalars(
-                select(Call).where(Call.external_call_id == "call-concurrent-1")
-            ).all()
+            session.scalars(select(Call).where(Call.external_call_id == "call-concurrent-1")).all()
         )
         assert len(calls) == 1
         jobs = list(
-            session.scalars(
-                select(ProcessingJob).where(ProcessingJob.call_id == calls[0].id)
-            ).all()
+            session.scalars(select(ProcessingJob).where(ProcessingJob.call_id == calls[0].id)).all()
         )
         assert len(jobs) == 1
 

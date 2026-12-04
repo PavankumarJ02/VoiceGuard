@@ -8,11 +8,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.enums import ReviewStatus
-from app.models.foundation import Call, ReviewDecision, Violation
-from app.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
-from app.worker.tasks import execute_processing_job
 from tests.test_evaluation_pipeline import DeterministicMockLLMProvider
+from voiceguard.models.enums import ReviewStatus
+from voiceguard.models.foundation import Call, ReviewDecision, Violation
+from voiceguard.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
+from voiceguard.worker.tasks import execute_processing_job
 
 
 def _create_violation(

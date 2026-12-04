@@ -7,10 +7,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.foundation import AuditLog, Violation
-from app.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
-from app.worker.tasks import execute_processing_job
 from tests.test_evaluation_pipeline import DeterministicMockLLMProvider
+from voiceguard.models.foundation import AuditLog, Violation
+from voiceguard.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
+from voiceguard.worker.tasks import execute_processing_job
 
 
 def _seed_evaluated_call(

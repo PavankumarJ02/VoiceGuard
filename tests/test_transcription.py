@@ -8,21 +8,27 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import Settings
-from app.models.enums import AuditEventType, CallStatus, EvaluationOutcome, JobStatus, JobType
-from app.models.foundation import AudioAsset, AuditLog, Call, ProcessingJob, Transcript
-from app.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
-from app.services.storage import LocalAudioStorageBackend
-from app.services.transcription import (
+from tests.conftest import FakeJobDispatcher
+from tests.test_evaluation_pipeline import DeterministicMockLLMProvider
+from voiceguard.core.config import Settings
+from voiceguard.models.enums import (
+    AuditEventType,
+    CallStatus,
+    EvaluationOutcome,
+    JobStatus,
+    JobType,
+)
+from voiceguard.models.foundation import AudioAsset, AuditLog, Call, ProcessingJob, Transcript
+from voiceguard.policies.dev_samples import DEV_ONLY_SAMPLE_POLICIES
+from voiceguard.services.storage import LocalAudioStorageBackend
+from voiceguard.services.transcription import (
     DisabledTranscriptionProvider,
     TranscriptionExecutionStatus,
     TranscriptionOutputSchema,
     TranscriptionProviderResponse,
     validate_transcription_output,
 )
-from app.worker.tasks import execute_processing_job
-from tests.conftest import FakeJobDispatcher
-from tests.test_evaluation_pipeline import DeterministicMockLLMProvider
+from voiceguard.worker.tasks import execute_processing_job
 
 
 class DeterministicMockTranscriptionProvider:
@@ -271,9 +277,7 @@ def test_oversized_or_unsupported_transcription_output_rejected(tmp_path: Path) 
     huge_out, huge_err = validate_transcription_output(
         {
             "language": "en",
-            "segments": [
-                {"speaker": "agent", "start_ms": 0, "end_ms": 100, "text": "A" * 500}
-            ],
+            "segments": [{"speaker": "agent", "start_ms": 0, "end_ms": 100, "text": "A" * 500}],
         },
         settings,
     )
