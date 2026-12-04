@@ -1,4 +1,4 @@
-"""API-key authentication and role/scope-ready authorization dependencies."""
+"""Environment-backed multi-role API-key authentication and RBAC dependencies."""
 
 import hmac
 from dataclasses import dataclass
@@ -15,32 +15,85 @@ _api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 @dataclass(frozen=True)
 class AuthContext:
-    """Authenticated caller context prepared for future RBAC/scope checks."""
+    """Authenticated caller context with explicit role and scopes."""
 
     subject: str
     role: ActorRole
     scopes: frozenset[str]
 
 
+def _role_key_table(settings: Settings) -> list[tuple[str, ActorRole, str, frozenset[str]]]:
+    entries: list[tuple[str, ActorRole, str, frozenset[str]]] = [
+        (
+            settings.api_key,
+            ActorRole.INGESTION_CLIENT,
+            "ingestion-client",
+            frozenset({"calls:write", "calls:read"}),
+        ),
+    ]
+    if settings.compliance_reviewer_api_key:
+        entries.append(
+            (
+                settings.compliance_reviewer_api_key,
+                ActorRole.COMPLIANCE_REVIEWER,
+                "compliance-reviewer",
+                frozenset({"violations:read", "reviews:write", "audit:read", "policies:read"}),
+            )
+        )
+    if settings.compliance_admin_api_key:
+        entries.append(
+            (
+                settings.compliance_admin_api_key,
+                ActorRole.COMPLIANCE_ADMIN,
+                "compliance-admin",
+                frozenset(
+                    {
+                        "calls:write",
+                        "calls:read",
+                        "policies:write",
+                        "policies:read",
+                        "violations:read",
+                        "reviews:write",
+                        "audit:read",
+                    }
+                ),
+            )
+        )
+    if settings.system_admin_api_key:
+        entries.append(
+            (
+                settings.system_admin_api_key,
+                ActorRole.SYSTEM_ADMIN,
+                "system-admin",
+                frozenset({"calls:write", "calls:read", "audit:read", "jobs:read", "jobs:retry"}),
+            )
+        )
+    return entries
+
+
 def require_api_key(
     api_key: Annotated[str | None, Security(_api_key_header)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AuthContext:
-    """Validate X-API-Key using constant-time comparison without logging the key."""
-    if not api_key or not hmac.compare_digest(api_key, settings.api_key):
+    """Validate X-API-Key against configured role keys using constant-time comparison."""
+    if not api_key:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing API key.",
         )
-    return AuthContext(
-        subject="api-key-client",
-        role=ActorRole.INGESTION_CLIENT,
-        scopes=frozenset({"calls:write", "calls:read"}),
+
+    for configured_key, role, subject, scopes in _role_key_table(settings):
+        if hmac.compare_digest(api_key, configured_key):
+            return AuthContext(subject=subject, role=role, scopes=scopes)
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or missing API key.",
     )
 
 
 def require_roles(*allowed_roles: ActorRole):
-    """Dependency factory for future role-based access control."""
+    """Dependency factory enforcing least-privilege role-based access control."""
 
     def _check_role(auth: Annotated[AuthContext, Depends(require_api_key)]) -> AuthContext:
         if allowed_roles and auth.role not in allowed_roles:

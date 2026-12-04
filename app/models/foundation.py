@@ -181,6 +181,9 @@ class Violation(Base):
         String(32), nullable=False, default="deterministic", index=True
     )
     severity: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    review_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="pending_review", index=True
+    )
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     requires_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     evidence_span: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
@@ -202,6 +205,22 @@ class AuditLog(Base):
         nullable=True,
         index=True,
     )
+    violation_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("violations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    processing_job_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("processing_jobs.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    entity_type: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True, index=True
+    )
     trace_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     event_type: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     actor: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -212,9 +231,16 @@ class AuditLog(Base):
 
 
 class ReviewDecision(Base):
-    """Human review decision for an individual violation."""
+    """Append-only human review decision for an individual violation."""
 
     __tablename__ = "review_decisions"
+    __table_args__ = (
+        UniqueConstraint(
+            "violation_id",
+            "sequence_number",
+            name="uq_review_decisions_violation_seq",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     violation_id: Mapped[uuid.UUID] = mapped_column(
@@ -224,8 +250,17 @@ class ReviewDecision(Base):
         index=True,
     )
     reviewer_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    reviewer_role: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="compliance_reviewer"
+    )
     decision: Mapped[str] = mapped_column(String(64), nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sequence_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    previous_decision_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("review_decisions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     reviewed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
@@ -277,6 +312,9 @@ class ProcessingJob(Base):
     status: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_retried_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    last_retried_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     queue_task_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)

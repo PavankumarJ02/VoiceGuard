@@ -53,6 +53,9 @@ def test_settings(tmp_path: Path) -> Settings:
         app_env="test",
         app_version="0.1.0",
         api_key="test-api-key-123456",
+        system_admin_api_key="test-system-admin-key-123456",
+        compliance_admin_api_key="test-compliance-admin-key-123456",
+        compliance_reviewer_api_key="test-compliance-reviewer-key-123456",
         audio_storage_dir=str(tmp_path / "audio"),
         max_audio_bytes=1024 * 1024,
         max_transcript_bytes=4096,
@@ -94,8 +97,26 @@ def fake_dispatcher() -> FakeJobDispatcher:
 
 @pytest.fixture
 def auth_headers() -> dict[str, str]:
-    """Valid API-key header matching test_settings."""
+    """Valid ingestion client API-key header matching test_settings."""
     return {"X-API-Key": "test-api-key-123456"}
+
+
+@pytest.fixture
+def compliance_admin_headers() -> dict[str, str]:
+    """Valid compliance_admin API-key header matching test_settings."""
+    return {"X-API-Key": "test-compliance-admin-key-123456"}
+
+
+@pytest.fixture
+def compliance_reviewer_headers() -> dict[str, str]:
+    """Valid compliance_reviewer API-key header matching test_settings."""
+    return {"X-API-Key": "test-compliance-reviewer-key-123456"}
+
+
+@pytest.fixture
+def system_admin_headers() -> dict[str, str]:
+    """Valid system_admin API-key header matching test_settings."""
+    return {"X-API-Key": "test-system-admin-key-123456"}
 
 
 @pytest.fixture

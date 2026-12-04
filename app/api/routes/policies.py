@@ -6,8 +6,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
-from app.core.security import AuthContext, require_api_key
+from app.core.security import AuthContext, require_roles
 from app.db.session import get_db
+from app.models.enums import ActorRole
 from app.schemas.policies import (
     PolicyCreateRequest,
     PolicyResponse,
@@ -22,7 +23,7 @@ router = APIRouter(prefix="/api/v1/policies", tags=["policies"])
 def create_policy(
     request: Request,
     payload: PolicyCreateRequest,
-    auth: Annotated[AuthContext, Depends(require_api_key)],
+    auth: Annotated[AuthContext, Depends(require_roles(ActorRole.COMPLIANCE_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> PolicyResponse:
     """Create a new policy or immutable next version for an existing policy_key."""
@@ -32,7 +33,10 @@ def create_policy(
 
 @router.get("", response_model=list[PolicyResponse], status_code=status.HTTP_200_OK)
 def get_policies(
-    _auth: Annotated[AuthContext, Depends(require_api_key)],
+    _auth: Annotated[
+        AuthContext,
+        Depends(require_roles(ActorRole.COMPLIANCE_ADMIN, ActorRole.COMPLIANCE_REVIEWER)),
+    ],
     db: Annotated[Session, Depends(get_db)],
     active_only: Annotated[bool, Query()] = False,
 ) -> list[PolicyResponse]:
@@ -49,7 +53,7 @@ def patch_policy_status(
     request: Request,
     policy_id: uuid.UUID,
     payload: PolicyStatusUpdateRequest,
-    auth: Annotated[AuthContext, Depends(require_api_key)],
+    auth: Annotated[AuthContext, Depends(require_roles(ActorRole.COMPLIANCE_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> PolicyResponse:
     """Activate or deactivate a policy version."""

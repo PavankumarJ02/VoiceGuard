@@ -22,8 +22,14 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: str = "INFO"
 
-    # Security: default is for local dev/test only; override via API_KEY env var.
+    # Security: API_KEY is for ingestion client; role-specific keys must be set via env.
     api_key: str = Field(default="dev-voiceguard-api-key-change-me", min_length=8)
+    system_admin_api_key: str | None = Field(default=None, min_length=8)
+    compliance_admin_api_key: str | None = Field(default=None, min_length=8)
+    compliance_reviewer_api_key: str | None = Field(default=None, min_length=8)
+
+    stale_pending_dispatch_seconds: int = Field(default=300, ge=1, le=86400)
+    max_review_comment_chars: int = Field(default=2000, ge=100, le=10000)
 
     database_url: str = Field(
         default="postgresql+psycopg://voiceguard:voiceguard@localhost:5432/voiceguard",

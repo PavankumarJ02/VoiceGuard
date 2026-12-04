@@ -105,11 +105,34 @@ class AuditEventType(StrEnum):
     EVALUATION_COMPLETED = "evaluation_completed"
     EVALUATION_FAILED = "evaluation_failed"
     VIOLATION_RECORDED = "violation_recorded"
+    REVIEW_DECISION_CREATED = "review_decision_created"
+    REVIEW_DECISION_REVISED = "review_decision_revised"
+    JOB_RETRY_REQUESTED = "job_retry_requested"
+    JOB_RETRY_DISPATCHED = "job_retry_dispatched"
+    JOB_RETRY_FAILED = "job_retry_failed"
+
+
+class ReviewStatus(StrEnum):
+    """Explicit human review lifecycle states for a violation."""
+
+    PENDING_REVIEW = "pending_review"
+    CONFIRMED = "confirmed"
+    DISMISSED = "dismissed"
+    ESCALATED = "escalated"
+
+
+class ReviewDecisionChoice(StrEnum):
+    """Valid human review decision values."""
+
+    CONFIRMED = "confirmed"
+    DISMISSED = "dismissed"
+    ESCALATED = "escalated"
 
 
 class ActorRole(StrEnum):
-    """Authorization roles for future RBAC expansion."""
+    """Explicit least-privilege RBAC roles."""
 
     INGESTION_CLIENT = "ingestion_client"
-    REVIEWER = "reviewer"
-    ADMIN = "admin"
+    COMPLIANCE_REVIEWER = "compliance_reviewer"
+    COMPLIANCE_ADMIN = "compliance_admin"
+    SYSTEM_ADMIN = "system_admin"

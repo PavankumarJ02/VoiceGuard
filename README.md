@@ -14,6 +14,12 @@ AI Voice Agent Safety and Compliance Monitoring Platform.
   - Deterministic policy engine (`prohibited_phrases`, `mandatory_disclosures`, `prohibited_pii_requests`).
   - Replaceable LLM safety evaluator (`LLMEvaluatorProvider`) with untrusted-data framing, strict Pydantic JSON validation, and transcript/policy evidence verification.
   - Explicit result reconciliation (`compliant`, `flagged`, `needs_review`, `evaluation_failed`) and deterministic call-level aggregation (`evaluation_failed > needs_review > flagged > compliant`).
+- **Phase 4 — Audit Management, Human Review & Failure Recovery:**
+  - Environment-configured least-privilege RBAC (`ingestion_client`, `compliance_reviewer`, `compliance_admin`, `system_admin`).
+  - Read-only chronological call audit trail (`GET /api/v1/calls/{call_id}/audit-logs`).
+  - Filtered violation investigation (`GET /api/v1/violations`) and detailed violation view (`GET /api/v1/violations/{violation_id}`) with bounded transcript context and direct violation/evaluation audit events.
+  - Append-only human review decisions (`POST /api/v1/violations/{violation_id}/review`) with explicit `pending_review`, `confirmed`, `dismissed`, `escalated` states and CAS revision safety.
+  - Failed/stale job inspection (`GET /api/v1/jobs`) and CAS-guarded retry recovery (`POST /api/v1/jobs/{job_id}/retry`).
 
 ## Local Setup (Python 3.12 + `uv`)
 

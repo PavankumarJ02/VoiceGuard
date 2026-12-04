@@ -34,27 +34,38 @@ def _sample_policy_payload(policy_key: str = "no-guarantees") -> dict:
 
 def test_policy_lifecycle_and_audit_events(
     client: TestClient,
-    auth_headers: dict[str, str],
+    compliance_admin_headers: dict[str, str],
     db_session_factory: sessionmaker[Session],
 ) -> None:
-    r1 = client.post("/api/v1/policies", headers=auth_headers, json=_sample_policy_payload())
+    r1 = client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=_sample_policy_payload(),
+    )
     assert r1.status_code == status.HTTP_201_CREATED
     assert r1.json()["version"] == 1
     p1_id = r1.json()["id"]
 
-    r2 = client.post("/api/v1/policies", headers=auth_headers, json=_sample_policy_payload())
+    r2 = client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=_sample_policy_payload(),
+    )
     assert r2.status_code == status.HTTP_201_CREATED
     assert r2.json()["version"] == 2
 
     patch = client.patch(
         f"/api/v1/policies/{p1_id}/status",
-        headers=auth_headers,
+        headers=compliance_admin_headers,
         json={"is_active": False},
     )
     assert patch.status_code == status.HTTP_200_OK
     assert patch.json()["is_active"] is False
 
-    active_list = client.get("/api/v1/policies?active_only=true", headers=auth_headers)
+    active_list = client.get(
+        "/api/v1/policies?active_only=true",
+        headers=compliance_admin_headers,
+    )
     assert active_list.status_code == status.HTTP_200_OK
     assert len(active_list.json()) == 1
     assert active_list.json()[0]["version"] == 2
@@ -68,13 +79,17 @@ def test_policy_lifecycle_and_audit_events(
 
 def test_concurrent_policy_version_creation_produces_distinct_versions(
     client: TestClient,
-    auth_headers: dict[str, str],
+    compliance_admin_headers: dict[str, str],
     db_session_factory: sessionmaker[Session],
 ) -> None:
     payload = _sample_policy_payload("concurrent-policy")
 
     def _create(_idx: int) -> int:
-        return client.post("/api/v1/policies", headers=auth_headers, json=payload).status_code
+        return client.post(
+            "/api/v1/policies",
+            headers=compliance_admin_headers,
+            json=payload,
+        ).status_code
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         codes = list(pool.map(_create, range(5)))

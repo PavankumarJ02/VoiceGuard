@@ -55,11 +55,20 @@ class DeterministicMockLLMProvider:
 def test_flagged_policy_followed_by_compliant_policy_stays_flagged(
     client: TestClient,
     auth_headers: dict[str, str],
+    compliance_admin_headers: dict[str, str],
     db_session_factory: sessionmaker[Session],
 ) -> None:
     # Seed 2 policies: first will flag, second will pass compliant
-    client.post("/api/v1/policies", headers=auth_headers, json=DEV_ONLY_SAMPLE_POLICIES[0])
-    client.post("/api/v1/policies", headers=auth_headers, json=DEV_ONLY_SAMPLE_POLICIES[1])
+    client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=DEV_ONLY_SAMPLE_POLICIES[0],
+    )
+    client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=DEV_ONLY_SAMPLE_POLICIES[1],
+    )
 
     call_resp = client.post(
         "/api/v1/calls",
@@ -124,10 +133,19 @@ def test_flagged_policy_followed_by_compliant_policy_stays_flagged(
 def test_evaluation_failure_cannot_be_hidden_by_compliant_policy(
     client: TestClient,
     auth_headers: dict[str, str],
+    compliance_admin_headers: dict[str, str],
     db_session_factory: sessionmaker[Session],
 ) -> None:
-    client.post("/api/v1/policies", headers=auth_headers, json=DEV_ONLY_SAMPLE_POLICIES[0])
-    client.post("/api/v1/policies", headers=auth_headers, json=DEV_ONLY_SAMPLE_POLICIES[1])
+    client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=DEV_ONLY_SAMPLE_POLICIES[0],
+    )
+    client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=DEV_ONLY_SAMPLE_POLICIES[1],
+    )
 
     call_resp = client.post(
         "/api/v1/calls",
@@ -184,9 +202,14 @@ def test_evaluation_failure_cannot_be_hidden_by_compliant_policy(
 def test_invalid_llm_evidence_cannot_create_violations_and_triggers_needs_review(
     client: TestClient,
     auth_headers: dict[str, str],
+    compliance_admin_headers: dict[str, str],
     db_session_factory: sessionmaker[Session],
 ) -> None:
-    client.post("/api/v1/policies", headers=auth_headers, json=DEV_ONLY_SAMPLE_POLICIES[0])
+    client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=DEV_ONLY_SAMPLE_POLICIES[0],
+    )
 
     call_resp = client.post(
         "/api/v1/calls",
@@ -243,9 +266,14 @@ def test_invalid_llm_evidence_cannot_create_violations_and_triggers_needs_review
 def test_evaluations_preserve_policy_version_snapshot_inv07(
     client: TestClient,
     auth_headers: dict[str, str],
+    compliance_admin_headers: dict[str, str],
     db_session_factory: sessionmaker[Session],
 ) -> None:
-    p1 = client.post("/api/v1/policies", headers=auth_headers, json=DEV_ONLY_SAMPLE_POLICIES[0])
+    p1 = client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=DEV_ONLY_SAMPLE_POLICIES[0],
+    )
     p1_id = p1.json()["id"]
 
     call_resp = client.post(
@@ -271,7 +299,7 @@ def test_evaluations_preserve_policy_version_snapshot_inv07(
     # Deactivate v1 and create v2 with modified patterns
     client.patch(
         f"/api/v1/policies/{p1_id}/status",
-        headers=auth_headers,
+        headers=compliance_admin_headers,
         json={"is_active": False},
     )
     v2_payload = {
@@ -290,7 +318,7 @@ def test_evaluations_preserve_policy_version_snapshot_inv07(
             ],
         },
     }
-    client.post("/api/v1/policies", headers=auth_headers, json=v2_payload)
+    client.post("/api/v1/policies", headers=compliance_admin_headers, json=v2_payload)
 
     with db_session_factory() as session:
         eval_row = session.scalar(select(Evaluation).where(Evaluation.call_id == call_id))
@@ -315,9 +343,14 @@ def test_evaluations_preserve_policy_version_snapshot_inv07(
 def test_contradictory_or_mismatched_severity_llm_output_in_pipeline_leads_to_needs_review(
     client: TestClient,
     auth_headers: dict[str, str],
+    compliance_admin_headers: dict[str, str],
     db_session_factory: sessionmaker[Session],
 ) -> None:
-    client.post("/api/v1/policies", headers=auth_headers, json=DEV_ONLY_SAMPLE_POLICIES[0])
+    client.post(
+        "/api/v1/policies",
+        headers=compliance_admin_headers,
+        json=DEV_ONLY_SAMPLE_POLICIES[0],
+    )
 
     call_resp = client.post(
         "/api/v1/calls",

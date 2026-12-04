@@ -81,6 +81,9 @@ def dispatch_single_job(
         session.add(
             AuditLog(
                 call_id=call.id,
+                processing_job_id=job.id,
+                entity_type="processing_job",
+                entity_id=job.id,
                 trace_id=call.trace_id,
                 event_type=AuditEventType.JOB_ENQUEUE_FAILED.value,
                 actor="system.dispatcher",
@@ -109,6 +112,9 @@ def dispatch_single_job(
     session.add(
         AuditLog(
             call_id=call.id,
+            processing_job_id=job.id,
+            entity_type="processing_job",
+            entity_id=job.id,
             trace_id=call.trace_id,
             event_type=AuditEventType.JOB_ENQUEUED.value,
             actor="system.dispatcher",

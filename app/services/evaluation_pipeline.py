@@ -110,6 +110,8 @@ class EvaluationPipelineService:
             session.add(
                 AuditLog(
                     call_id=call.id,
+                    entity_type="evaluation",
+                    entity_id=evaluation.id,
                     trace_id=call.trace_id,
                     event_type=AuditEventType.EVALUATION_STARTED.value,
                     actor="worker.evaluator",
@@ -195,6 +197,9 @@ class EvaluationPipelineService:
                 session.add(
                     AuditLog(
                         call_id=call.id,
+                        violation_id=violation.id,
+                        entity_type="violation",
+                        entity_id=violation.id,
                         trace_id=call.trace_id,
                         event_type=AuditEventType.VIOLATION_RECORDED.value,
                         actor="worker.evaluator",
@@ -218,6 +223,8 @@ class EvaluationPipelineService:
             session.add(
                 AuditLog(
                     call_id=call.id,
+                    entity_type="evaluation",
+                    entity_id=evaluation.id,
                     trace_id=call.trace_id,
                     event_type=final_event,
                     actor="worker.evaluator",
