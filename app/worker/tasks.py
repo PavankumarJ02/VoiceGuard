@@ -7,6 +7,10 @@ Delivery semantics:
     at-least-once delivery; worker execution must therefore remain idempotent.
 """
 
+import hashlib
+import hmac
+import json
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -16,11 +20,22 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.core.metrics import (
+    increment_job_failure,
+    record_queue_wait,
+    record_transcription_latency,
+)
 from app.db.session import get_session_factory
 from app.models.enums import AuditEventType, CallStatus, JobStatus, JobType
-from app.models.foundation import AuditLog, Call, ProcessingJob, Transcript
+from app.models.foundation import AudioAsset, AuditLog, Call, ProcessingJob, Transcript
 from app.services.evaluation_pipeline import EvaluationPipelineService
 from app.services.llm_evaluator import LLMEvaluatorProvider
+from app.services.storage import AudioStorageBackend, LocalAudioStorageBackend
+from app.services.transcription import (
+    TranscriptionExecutionStatus,
+    TranscriptionProvider,
+    get_transcription_provider,
+)
 from app.worker.celery_app import celery_app
 
 logger = get_logger("app.worker.tasks")
@@ -162,12 +177,50 @@ def dispatch_pending_jobs(
     return {"scanned": len(jobs), "dispatched": dispatched, "failed": failed}
 
 
+def _fail_job(
+    session: Session,
+    call: Call,
+    job: ProcessingJob,
+    *,
+    error_code: str,
+    error_message: str,
+    actor: str,
+) -> dict[str, Any]:
+    job.status = JobStatus.FAILED.value
+    job.error_code = error_code
+    job.error_message = error_message[:500]
+    call.status = CallStatus.FAILED.value
+    session.add(
+        AuditLog(
+            call_id=call.id,
+            processing_job_id=job.id,
+            entity_type="processing_job",
+            entity_id=job.id,
+            trace_id=call.trace_id,
+            event_type=AuditEventType.JOB_FAILED.value,
+            actor=actor,
+            payload_json={
+                "job_id": str(job.id),
+                "job_type": job.job_type,
+                "error_code": error_code,
+                "attempts": job.attempts,
+            },
+        )
+    )
+    session.commit()
+    increment_job_failure({"job_type": job.job_type})
+    return {"status": "failed", "job_id": str(job.id), "call_status": call.status}
+
+
 def execute_processing_job(
     job_id: uuid.UUID,
     session_factory: sessionmaker[Session],
     llm_provider: LLMEvaluatorProvider | None = None,
+    transcription_provider: TranscriptionProvider | None = None,
+    storage_backend: AudioStorageBackend | None = None,
+    dispatcher: JobDispatcher | None = None,
 ) -> dict[str, Any]:
-    """Idempotent job handler integrating Phase 3 safety evaluation for transcript jobs."""
+    """Idempotent job handler supporting Phase 3 evaluation & Phase 6 transcription."""
     settings = get_settings()
     with session_factory() as session:
         job = session.get(ProcessingJob, job_id)
@@ -181,13 +234,28 @@ def execute_processing_job(
         if call is None:
             return {"status": "call_not_found", "job_id": str(job.id)}
 
+        now = _utcnow()
+        if job.created_at is not None:
+            created_utc = (
+                job.created_at.replace(tzinfo=UTC)
+                if job.created_at.tzinfo is None
+                else job.created_at
+            )
+            record_queue_wait(
+                max(0.0, (now - created_utc).total_seconds() * 1000.0),
+                {"job_type": job.job_type},
+            )
+
         job.status = JobStatus.RUNNING.value
         job.attempts += 1
-        job.started_at = job.started_at or _utcnow()
+        job.started_at = job.started_at or now
         call.status = CallStatus.PROCESSING.value
         session.add(
             AuditLog(
                 call_id=call.id,
+                processing_job_id=job.id,
+                entity_type="processing_job",
+                entity_id=job.id,
                 trace_id=call.trace_id,
                 event_type=AuditEventType.JOB_STARTED.value,
                 actor="worker.ingestion",
@@ -205,22 +273,18 @@ def execute_processing_job(
                 select(Transcript).where(Transcript.call_id == call.id)
             )
             if transcript is None:
-                job.status = JobStatus.FAILED.value
-                job.error_code = "TranscriptMissing"
-                job.error_message = "No transcript attached for evaluation job."
-                call.status = CallStatus.EVALUATION_FAILED.value
                 call.aggregate_outcome = CallStatus.EVALUATION_FAILED.value
-                session.add(
-                    AuditLog(
-                        call_id=call.id,
-                        trace_id=call.trace_id,
-                        event_type=AuditEventType.JOB_FAILED.value,
-                        actor="worker.evaluator",
-                        payload_json={"job_id": str(job.id), "error_code": job.error_code},
-                    )
+                res = _fail_job(
+                    session,
+                    call,
+                    job,
+                    error_code="TranscriptMissing",
+                    error_message="No transcript attached for evaluation job.",
+                    actor="worker.evaluator",
                 )
+                call.status = CallStatus.EVALUATION_FAILED.value
                 session.commit()
-                return {"status": "failed", "job_id": str(job.id), "call_status": call.status}
+                return res
 
             pipeline = EvaluationPipelineService()
             aggregate_outcome = pipeline.evaluate_call(
@@ -235,6 +299,9 @@ def execute_processing_job(
             session.add(
                 AuditLog(
                     call_id=call.id,
+                    processing_job_id=job.id,
+                    entity_type="processing_job",
+                    entity_id=job.id,
                     trace_id=call.trace_id,
                     event_type=AuditEventType.JOB_COMPLETED.value,
                     actor="worker.evaluator",
@@ -248,25 +315,171 @@ def execute_processing_job(
             session.commit()
             return {"status": "completed", "job_id": str(job.id), "call_status": call.status}
 
-        # Audio transcription is deferred to a later phase.
+        # Phase 6: Audio transcription pipeline
+        asset = session.scalar(select(AudioAsset).where(AudioAsset.call_id == call.id))
+        if asset is None:
+            return _fail_job(
+                session,
+                call,
+                job,
+                error_code="AudioAssetMissing",
+                error_message="No audio asset attached for transcription job.",
+                actor="worker.transcription",
+            )
+
+        storage = storage_backend or LocalAudioStorageBackend(settings.audio_storage_dir)
+        try:
+            audio_bytes = storage.read(asset.storage_key)
+        except Exception:
+            return _fail_job(
+                session,
+                call,
+                job,
+                error_code="AudioStorageReadError",
+                error_message="Unable to read stored audio object.",
+                actor="worker.transcription",
+            )
+
+        actual_checksum = hashlib.sha256(audio_bytes).hexdigest()
+        if not hmac.compare_digest(actual_checksum, asset.checksum_sha256):
+            return _fail_job(
+                session,
+                call,
+                job,
+                error_code="AudioChecksumMismatch",
+                error_message="Stored audio checksum verification failed.",
+                actor="worker.transcription",
+            )
+
+        provider = transcription_provider or get_transcription_provider(settings)
+        t0 = time.perf_counter()
+        t_resp = provider.transcribe(
+            audio_bytes=audio_bytes,
+            media_type=asset.media_type,
+            language=call.language,
+            timeout_seconds=settings.transcription_timeout_seconds,
+        )
+        record_transcription_latency(
+            (time.perf_counter() - t0) * 1000.0,
+            {"job_type": job.job_type, "outcome": t_resp.status.value},
+        )
+
+        if t_resp.status != TranscriptionExecutionStatus.SUCCEEDED or t_resp.output is None:
+            return _fail_job(
+                session,
+                call,
+                job,
+                error_code=f"Transcription_{t_resp.status.value}",
+                error_message=t_resp.error_detail or "Audio transcription failed.",
+                actor="worker.transcription",
+            )
+
+        segments = [seg.model_dump() for seg in t_resp.output.segments]
+        serialized = json.dumps(
+            {"language": t_resp.output.language.lower(), "segments": segments},
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        content_hash = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+        existing_transcript = session.scalar(
+            select(Transcript).where(Transcript.call_id == call.id)
+        )
+        if existing_transcript is None:
+            transcript = Transcript(
+                id=uuid.uuid4(),
+                call_id=call.id,
+                language=t_resp.output.language,
+                provider_name=t_resp.provider,
+                model_name=t_resp.model,
+                segments_json=segments,
+                content_hash=content_hash,
+            )
+            session.add(transcript)
+            session.add(
+                AuditLog(
+                    call_id=call.id,
+                    processing_job_id=job.id,
+                    entity_type="processing_job",
+                    entity_id=job.id,
+                    trace_id=call.trace_id,
+                    event_type=AuditEventType.TRANSCRIPT_ATTACHED.value,
+                    actor="worker.transcription",
+                    payload_json={
+                        "content_hash": content_hash,
+                        "segment_count": len(segments),
+                        "provider": t_resp.provider,
+                        "model": t_resp.model,
+                    },
+                )
+            )
+            transcript_hash = content_hash
+        else:
+            transcript_hash = existing_transcript.content_hash
+
+        eval_idem_key = hashlib.sha256(
+            f"{call.id}:{JobType.EVALUATION_PREP.value}:{transcript_hash}".encode()
+        ).hexdigest()
+        eval_job = session.scalar(
+            select(ProcessingJob).where(ProcessingJob.idempotency_key == eval_idem_key)
+        )
+        if eval_job is None:
+            eval_job = ProcessingJob(
+                id=uuid.uuid4(),
+                call_id=call.id,
+                job_type=JobType.EVALUATION_PREP.value,
+                idempotency_key=eval_idem_key,
+                status=JobStatus.PENDING_DISPATCH.value,
+                max_attempts=settings.celery_max_retries + 1,
+            )
+            session.add(eval_job)
+            session.flush()
+            session.add(
+                AuditLog(
+                    call_id=call.id,
+                    processing_job_id=eval_job.id,
+                    entity_type="processing_job",
+                    entity_id=eval_job.id,
+                    trace_id=call.trace_id,
+                    event_type=AuditEventType.JOB_CREATED.value,
+                    actor="worker.transcription",
+                    payload_json={
+                        "job_id": str(eval_job.id),
+                        "job_type": eval_job.job_type,
+                    },
+                )
+            )
+
         job.status = JobStatus.COMPLETED.value
         job.completed_at = _utcnow()
-        call.status = _target_call_status_for_completed(job.job_type)
+        call.status = CallStatus.ACCEPTED.value
         session.add(
             AuditLog(
                 call_id=call.id,
+                processing_job_id=job.id,
+                entity_type="processing_job",
+                entity_id=job.id,
                 trace_id=call.trace_id,
                 event_type=AuditEventType.JOB_COMPLETED.value,
-                actor="worker.ingestion",
+                actor="worker.transcription",
                 payload_json={
                     "job_id": str(job.id),
                     "job_type": job.job_type,
-                    "call_status": call.status,
+                    "eval_job_id": str(eval_job.id),
                 },
             )
         )
         session.commit()
-        return {"status": "completed", "job_id": str(job.id), "call_status": call.status}
+
+        active_dispatcher = dispatcher or CeleryJobDispatcher()
+        dispatch_single_job(session, call, eval_job, active_dispatcher)
+        return {
+            "status": "completed",
+            "job_id": str(job.id),
+            "eval_job_id": str(eval_job.id),
+            "call_status": call.status,
+        }
 
 
 @celery_app.task(bind=True, name="voiceguard.process_ingestion_job")

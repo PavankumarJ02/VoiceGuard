@@ -63,8 +63,15 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=10.0, gt=0.1, le=120.0)
     llm_confidence_threshold: float = Field(default=0.75, ge=0.0, le=1.0)
 
+    transcription_provider: str = "disabled"
+    transcription_model: str = "none"
+    transcription_api_url: str | None = None
+    transcription_api_key: str | None = None
+    transcription_timeout_seconds: float = Field(default=30.0, gt=0.1, le=300.0)
+
     otel_service_name: str = "voiceguard-api"
     otel_enabled: bool = True
+    otel_exporter_otlp_endpoint: str | None = None
 
     readiness_check_timeout_seconds: float = Field(default=2.0, gt=0.0, le=30.0)
 

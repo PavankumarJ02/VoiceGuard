@@ -77,6 +77,8 @@ class Transcript(Base):
         index=True,
     )
     language: Mapped[str] = mapped_column(String(32), nullable=False, default="en")
+    provider_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    model_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     segments_json: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -328,4 +330,47 @@ class ProcessingJob(Base):
         nullable=False,
         default=_utcnow,
         onupdate=_utcnow,
+    )
+
+
+class BenchmarkRun(Base):
+    """Persisted reproducible evaluation & performance benchmark run."""
+
+    __tablename__ = "benchmark_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    run_key: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
+    dataset_name: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    dataset_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    dataset_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    config_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    metric_methodology: Mapped[str] = mapped_column(String(128), nullable=False)
+    workload_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    provider_config_json: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict
+    )
+    used_mock_providers: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    p50_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    p95_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    p99_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avg_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    throughput_rps: Mapped[float | None] = mapped_column(Float, nullable=True)
+    queue_wait_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    tp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    fp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tn: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    fn: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    precision: Mapped[float | None] = mapped_column(Float, nullable=True)
+    recall: Mapped[float | None] = mapped_column(Float, nullable=True)
+    f1_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    deterministic_metrics_json: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict
+    )
+    llm_metrics_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    system_metrics_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, index=True
     )

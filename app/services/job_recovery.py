@@ -8,6 +8,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.metrics import increment_job_retry
 from app.models.enums import AuditEventType, JobStatus
 from app.models.foundation import AuditLog, Call, ProcessingJob
 from app.schemas.jobs import JobRetryResponse, ProcessingJobResponse
@@ -160,6 +161,7 @@ def retry_job(
     )
     session.commit()
     session.refresh(job)
+    increment_job_retry({"job_type": job.job_type})
 
     dispatched = dispatch_single_job(session, call, job, dispatcher)
     if dispatched:

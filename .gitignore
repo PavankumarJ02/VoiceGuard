@@ -14,3 +14,4 @@ storage/
 *.db
 *.sqlite
 *.sqlite3
+benchmarks/reports/

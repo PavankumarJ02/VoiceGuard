@@ -1,6 +1,7 @@
 """Hybrid safety evaluation pipeline with per-policy persistence and call aggregation."""
 
 import hashlib
+import time
 import uuid
 from datetime import UTC, datetime
 
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.metrics import increment_policy_finding, record_evaluation_latency
 from app.models.enums import (
     AuditEventType,
     EvaluationOutcome,
@@ -78,6 +80,7 @@ class EvaluationPipelineService:
         segments = transcript.segments_json
 
         for policy in active_policies:
+            eval_t0 = time.perf_counter()
             eval_key = compute_evaluation_idempotency_key(
                 call_id=call.id,
                 policy_id=policy.id,
@@ -179,6 +182,7 @@ class EvaluationPipelineService:
             evaluation.completed_at = _utcnow()
 
             for item in reconciled.violations:
+                increment_policy_finding({"severity": item.severity.value})
                 violation = Violation(
                     id=uuid.uuid4(),
                     evaluation_id=evaluation.id,
@@ -236,6 +240,10 @@ class EvaluationPipelineService:
                         "violation_count": len(reconciled.violations),
                     },
                 )
+            )
+            record_evaluation_latency(
+                (time.perf_counter() - eval_t0) * 1000.0,
+                {"outcome": reconciled.outcome.value},
             )
             outcomes.append(reconciled.outcome)
 

@@ -134,6 +134,9 @@ def dashboard_system_health(
     response_model=BenchmarkReportsResponse,
     status_code=status.HTTP_200_OK,
 )
-def dashboard_benchmarks(_auth: _AllDashboardReaders) -> BenchmarkReportsResponse:
+def dashboard_benchmarks(
+    _auth: _AllDashboardReaders,
+    db: Annotated[Session, Depends(get_db)],
+) -> BenchmarkReportsResponse:
     """Return persisted benchmark reports or honest empty state."""
-    return get_benchmark_reports()
+    return get_benchmark_reports(session=db)

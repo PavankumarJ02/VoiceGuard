@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.models.enums import CallStatus, EvaluationOutcome, JobStatus, ReviewStatus, Severity
 from app.models.foundation import (
     AuditLog,
+    BenchmarkRun,
     Call,
     Evaluation,
     ProcessingJob,
@@ -493,6 +494,47 @@ def get_system_health(
     )
 
 
-def get_benchmark_reports() -> BenchmarkReportsResponse:
-    """Return honest empty benchmark state until Phase 6 persists benchmark runs."""
-    return BenchmarkReportsResponse(status="no_runs_recorded", runs=[])
+def get_benchmark_reports(session: Session) -> BenchmarkReportsResponse:
+    """Return persisted benchmark runs or honest empty state when none exist."""
+    rows = list(
+        session.scalars(
+            select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc()).limit(50)
+        ).all()
+    )
+    if not rows:
+        return BenchmarkReportsResponse(status="no_runs_recorded", runs=[])
+
+    runs = [
+        {
+            "id": str(r.id),
+            "run_key": r.run_key,
+            "dataset_name": r.dataset_name,
+            "dataset_version": r.dataset_version,
+            "dataset_hash": r.dataset_hash,
+            "config_hash": r.config_hash,
+            "metric_methodology": r.metric_methodology,
+            "workload_size": r.workload_size,
+            "used_mock_providers": r.used_mock_providers,
+            "p50_latency_ms": r.p50_latency_ms,
+            "p95_latency_ms": r.p95_latency_ms,
+            "p99_latency_ms": r.p99_latency_ms,
+            "avg_latency_ms": r.avg_latency_ms,
+            "throughput_rps": r.throughput_rps,
+            "error_count": r.error_count,
+            "error_rate": r.error_rate,
+            "tp": r.tp,
+            "fp": r.fp,
+            "tn": r.tn,
+            "fn": r.fn,
+            "precision": r.precision,
+            "recall": r.recall,
+            "f1_score": r.f1_score,
+            "deterministic_metrics_json": r.deterministic_metrics_json,
+            "llm_metrics_json": r.llm_metrics_json,
+            "system_metrics_json": r.system_metrics_json,
+            "notes": r.notes,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+    return BenchmarkReportsResponse(status="ok", runs=runs)

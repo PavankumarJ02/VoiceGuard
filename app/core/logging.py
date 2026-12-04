@@ -6,8 +6,12 @@ from typing import Any
 
 import structlog
 from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+from app.core.metrics import configure_metrics
 
 
 def _add_otel_context(
@@ -24,15 +28,25 @@ def _add_otel_context(
     return event_dict
 
 
-def configure_telemetry(service_name: str, enabled: bool = True) -> None:
-    """Initialize a TracerProvider if OpenTelemetry is enabled and not yet configured."""
+def configure_telemetry(
+    service_name: str,
+    enabled: bool = True,
+    otlp_endpoint: str | None = None,
+) -> None:
+    """Initialize TracerProvider and MeterProvider (optional OTLP HTTP export)."""
     if not enabled:
         return
     current_provider = trace.get_tracer_provider()
-    if isinstance(current_provider, TracerProvider):
-        return
-    resource = Resource.create({"service.name": service_name})
-    trace.set_tracer_provider(TracerProvider(resource=resource))
+    if not isinstance(current_provider, TracerProvider):
+        resource = Resource.create({"service.name": service_name})
+        provider = TracerProvider(resource=resource)
+        if otlp_endpoint:
+            endpoint = otlp_endpoint.rstrip("/")
+            provider.add_span_processor(
+                BatchSpanProcessor(OTLPSpanExporter(endpoint=f"{endpoint}/v1/traces"))
+            )
+        trace.set_tracer_provider(provider)
+    configure_metrics(service_name=service_name, enabled=enabled, otlp_endpoint=otlp_endpoint)
 
 
 def configure_logging(log_level: str = "INFO") -> None:

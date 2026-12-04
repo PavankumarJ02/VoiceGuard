@@ -24,6 +24,10 @@ AI Voice Agent Safety and Compliance Monitoring Platform.
   - Read-only SQL-aggregated analytics endpoints under `/api/v1/dashboard/*` (`overview`, `calls`, `calls/{call_id}`, `system-health`, `benchmarks`).
   - Next.js 15 + TypeScript + Tailwind CSS dashboard (`Overview`, `Call Explorer`, `Call Investigation`, `Policy Management`, `System Health`, `Benchmark Reports`).
   - Server-side BFF proxy (`/api/bff/*`) using `VOICEGUARD_DASHBOARD_ROLE` and server-only role API keys; production deployments must use real OIDC/SSO identity and authorization.
+- **Phase 6 — Transcription, Benchmarking & Observability:**
+  - Configurable `TranscriptionProvider` (`disabled` or `openai_compatible`) with SHA-256 stored-audio integrity verification before transcription and automatic `EVALUATION_PREP` job chaining.
+  - Versioned `dev_v1` and `holdout_v1` datasets, `(conversation_id, policy_rule_id)` benchmark runner (`--output-json` without DB or `--persist` with PostgreSQL), and Locust load scenarios (`benchmarks/locustfile.py`).
+  - Sanitized OpenTelemetry metrics (`app/core/metrics.py`) with optional OTLP HTTP export (`OTEL_EXPORTER_OTLP_ENDPOINT`).
 
 ## Local Setup (Python 3.12 + `uv`)
 
@@ -75,3 +79,16 @@ curl http://localhost:8000/ready
 uv run ruff check app tests alembic
 uv run pytest -v
 ```
+
+## Phase 6 Local Benchmark Outcomes & Limitations
+
+Executed locally in `output-json` mode (local JSON report only; not persisted to PostgreSQL):
+
+- `dev_v1` (`--workload smoke`, `workload_size=16`, deterministic mock providers): `tp=10, fp=0, tn=32, fn=0`, `precision=1.0`, `recall=1.0`, `f1_score=1.0`, `needs_review_pairs=6`, `error_count=2`, `p50=0.058 ms`, `p95=0.219 ms`, `throughput=14456.09 req/s`.
+- `holdout_v1` (`--workload small`, `workload_size=104`, deterministic mock providers): `tp=52, fp=0, tn=221, fn=0`, `precision=1.0`, `recall=1.0`, `f1_score=1.0`, `needs_review_pairs=39`, `error_count=13`, `p50=0.052 ms`, `p95=0.198 ms`, `throughput=13009.27 req/s`.
+
+**Explicit limitations:**
+- Mock/deterministic providers only (`used_mock_providers=true`).
+- Local in-process measurement only (no PostgreSQL, Redis, Celery worker, or HTTP network hop).
+- Not proof of live Whisper/LLM performance, accuracy, or 100,000-calls/day infrastructure capacity.
+- `medium` (1,000), `stress` (5,000), and `extended` (10,000) Locust/load workloads were not run locally.

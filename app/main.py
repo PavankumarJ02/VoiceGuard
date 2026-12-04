@@ -1,5 +1,6 @@
 """FastAPI application factory and lifespan configuration."""
 
+import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -18,6 +19,11 @@ from app.api.routes.policies import router as policies_router
 from app.api.routes.violations import router as violations_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, configure_telemetry, get_logger
+from app.core.metrics import (
+    increment_http_error,
+    increment_http_request,
+    record_ingestion_latency,
+)
 
 
 @asynccontextmanager
@@ -25,7 +31,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Initialize logging and telemetry without requiring optional future services."""
     settings: Settings = app.state.settings
     configure_logging(settings.log_level)
-    configure_telemetry(settings.otel_service_name, enabled=settings.otel_enabled)
+    configure_telemetry(
+        settings.otel_service_name,
+        enabled=settings.otel_enabled,
+        otlp_endpoint=settings.otel_exporter_otlp_endpoint,
+    )
 
     logger = get_logger("app.main")
     logger.info(
@@ -74,7 +84,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             method=request.method,
             path=request.url.path,
         )
+        t0 = time.perf_counter()
         response = await call_next(request)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        attrs = {
+            "method": request.method,
+            "route": request.url.path,
+            "status_code": response.status_code,
+        }
+        increment_http_request(attrs)
+        if response.status_code >= 500:
+            increment_http_error(attrs)
+        if request.url.path.startswith("/api/v1/calls") and request.method == "POST":
+            record_ingestion_latency(elapsed_ms, attrs)
         response.headers["X-Request-ID"] = request_id
         return response
 

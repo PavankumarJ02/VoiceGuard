@@ -43,7 +43,7 @@ describe("VoiceGuard Dashboard Pages", () => {
     });
   });
 
-  it("BenchmarksPage displays honest empty state", async () => {
+  it("BenchmarksPage displays honest empty state and renders persisted runs when present", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -51,9 +51,52 @@ describe("VoiceGuard Dashboard Pages", () => {
       )
     );
 
-    render(<BenchmarksPage />);
+    const { unmount } = render(<BenchmarksPage />);
     await waitFor(() => {
       expect(screen.getByText("No benchmark runs recorded yet")).toBeInTheDocument();
+    });
+    unmount();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            status: "ok",
+            runs: [
+              {
+                id: "run-1",
+                run_key: "dev_v1:1.0.0:20261204T120000Z:abcd1234",
+                dataset_name: "dev_v1",
+                dataset_version: "1.0.0",
+                workload_size: 16,
+                used_mock_providers: true,
+                p50_latency_ms: 0.42,
+                p95_latency_ms: 0.91,
+                p99_latency_ms: 1.1,
+                avg_latency_ms: 0.5,
+                throughput_rps: 1200.0,
+                error_count: 2,
+                error_rate: 0.125,
+                tp: 8,
+                fp: 0,
+                tn: 34,
+                fn: 0,
+                precision: 1.0,
+                recall: 1.0,
+                f1_score: 1.0,
+                created_at: "2026-12-04T12:00:00Z",
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+      )
+    );
+
+    render(<BenchmarksPage />);
+    await waitFor(() => {
+      expect(screen.getByText("dev_v1:1.0.0:20261204T120000Z:abcd1234")).toBeInTheDocument();
     });
   });
 

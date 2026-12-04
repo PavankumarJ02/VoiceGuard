@@ -200,7 +200,31 @@ export interface SystemHealthResponse {
   };
 }
 
+export interface BenchmarkRunItem {
+  id: string;
+  run_key: string;
+  dataset_name: string;
+  dataset_version: string;
+  workload_size: number;
+  used_mock_providers: boolean;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  p99_latency_ms: number | null;
+  avg_latency_ms: number | null;
+  throughput_rps: number | null;
+  error_count: number;
+  error_rate: number;
+  tp: number;
+  fp: number;
+  tn: number;
+  fn: number;
+  precision: number | null;
+  recall: number | null;
+  f1_score: number | null;
+  created_at: string;
+}
+
 export interface BenchmarkReportsResponse {
   status: string;
-  runs: Record<string, unknown>[];
+  runs: BenchmarkRunItem[];
 }

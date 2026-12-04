@@ -45,6 +45,9 @@ class AudioStorageBackend(Protocol):
     ) -> StoredAudio:
         """Persist raw audio bytes and return secure metadata reference."""
 
+    def read(self, storage_key: str) -> bytes:
+        """Read stored audio bytes for a given storage key."""
+
     def delete(self, storage_key: str) -> None:
         """Remove stored audio object on rollback or cleanup."""
 
@@ -85,6 +88,14 @@ class LocalAudioStorageBackend:
             size_bytes=len(data),
             media_type=media_type,
         )
+
+    def read(self, storage_key: str) -> bytes:
+        target_path = (self._base_dir / storage_key).resolve()
+        if not target_path.is_relative_to(self._base_dir):
+            raise ValueError("Resolved storage path escapes base directory.")
+        if not target_path.is_file():
+            raise FileNotFoundError("Stored audio object not found.")
+        return target_path.read_bytes()
 
     def delete(self, storage_key: str) -> None:
         target_path = (self._base_dir / storage_key).resolve()

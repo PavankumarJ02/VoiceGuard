@@ -3,6 +3,7 @@
 from app.models.foundation import (
     AudioAsset,
     AuditLog,
+    BenchmarkRun,
     Call,
     Evaluation,
     Policy,
@@ -15,6 +16,7 @@ from app.models.foundation import (
 __all__ = [
     "AudioAsset",
     "AuditLog",
+    "BenchmarkRun",
     "Call",
     "Evaluation",
     "Policy",
