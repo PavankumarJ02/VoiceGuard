@@ -11,6 +11,7 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
 from app.api.routes.calls import router as calls_router
 from app.api.routes.health import router as health_router
+from app.api.routes.policies import router as policies_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, configure_telemetry, get_logger
 
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(calls_router)
+    app.include_router(policies_router)
 
     if resolved_settings.otel_enabled:
         FastAPIInstrumentor.instrument_app(app)

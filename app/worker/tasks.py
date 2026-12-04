@@ -18,7 +18,9 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.session import get_session_factory
 from app.models.enums import AuditEventType, CallStatus, JobStatus, JobType
-from app.models.foundation import AuditLog, Call, ProcessingJob
+from app.models.foundation import AuditLog, Call, ProcessingJob, Transcript
+from app.services.evaluation_pipeline import EvaluationPipelineService
+from app.services.llm_evaluator import LLMEvaluatorProvider
 from app.worker.celery_app import celery_app
 
 logger = get_logger("app.worker.tasks")
@@ -157,8 +159,10 @@ def dispatch_pending_jobs(
 def execute_processing_job(
     job_id: uuid.UUID,
     session_factory: sessionmaker[Session],
+    llm_provider: LLMEvaluatorProvider | None = None,
 ) -> dict[str, Any]:
-    """Idempotent Phase 2 job handler (records lifecycle only; no transcription/evaluation)."""
+    """Idempotent job handler integrating Phase 3 safety evaluation for transcript jobs."""
+    settings = get_settings()
     with session_factory() as session:
         job = session.get(ProcessingJob, job_id)
         if job is None:
@@ -190,7 +194,55 @@ def execute_processing_job(
         )
         session.commit()
 
-        # Phase 2 performs no Whisper transcription or policy evaluation yet.
+        if job.job_type == JobType.EVALUATION_PREP.value:
+            transcript = session.scalar(
+                select(Transcript).where(Transcript.call_id == call.id)
+            )
+            if transcript is None:
+                job.status = JobStatus.FAILED.value
+                job.error_code = "TranscriptMissing"
+                job.error_message = "No transcript attached for evaluation job."
+                call.status = CallStatus.EVALUATION_FAILED.value
+                call.aggregate_outcome = CallStatus.EVALUATION_FAILED.value
+                session.add(
+                    AuditLog(
+                        call_id=call.id,
+                        trace_id=call.trace_id,
+                        event_type=AuditEventType.JOB_FAILED.value,
+                        actor="worker.evaluator",
+                        payload_json={"job_id": str(job.id), "error_code": job.error_code},
+                    )
+                )
+                session.commit()
+                return {"status": "failed", "job_id": str(job.id), "call_status": call.status}
+
+            pipeline = EvaluationPipelineService()
+            aggregate_outcome = pipeline.evaluate_call(
+                session=session,
+                call=call,
+                transcript=transcript,
+                settings=settings,
+                llm_provider=llm_provider,
+            )
+            job.status = JobStatus.COMPLETED.value
+            job.completed_at = _utcnow()
+            session.add(
+                AuditLog(
+                    call_id=call.id,
+                    trace_id=call.trace_id,
+                    event_type=AuditEventType.JOB_COMPLETED.value,
+                    actor="worker.evaluator",
+                    payload_json={
+                        "job_id": str(job.id),
+                        "job_type": job.job_type,
+                        "call_status": aggregate_outcome.value,
+                    },
+                )
+            )
+            session.commit()
+            return {"status": "completed", "job_id": str(job.id), "call_status": call.status}
+
+        # Audio transcription is deferred to a later phase.
         job.status = JobStatus.COMPLETED.value
         job.completed_at = _utcnow()
         call.status = _target_call_status_for_completed(job.job_type)

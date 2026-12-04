@@ -7,11 +7,13 @@ AI Voice Agent Safety and Compliance Monitoring Platform.
 - **Phase 1 — Project Foundation:** FastAPI service, `/health` & `/ready`, Pydantic settings, structured JSON + OpenTelemetry logging, SQLAlchemy 2.x + Alembic, Redis probe, Docker Compose.
 - **Phase 2 — Core Ingestion Backend:**
   - `X-API-Key` authentication (`require_api_key`) with role/scope-ready `AuthContext`.
-  - `POST /api/v1/calls` (requires `Idempotency-Key` header; supports inline transcript or `audio_pending`).
-  - `POST /api/v1/calls/{call_id}/transcript` (one immutable transcript per call; content-hash idempotency and `409 Conflict` protection).
-  - `POST /api/v1/calls/{call_id}/audio` (multipart upload validated for size, extension, MIME type, and path traversal; stored via `LocalAudioStorageBackend` outside PostgreSQL).
-  - `GET /api/v1/calls/{call_id}` (safe status projection without raw transcript or audio).
+  - `POST /api/v1/calls`, `POST /api/v1/calls/{call_id}/transcript`, `POST /api/v1/calls/{call_id}/audio`, `GET /api/v1/calls/{call_id}`.
   - Durable transactional outbox (`ProcessingJob` initialized as `pending_dispatch` in the same DB transaction as `Call` and `AuditLog`), post-commit dispatch, `dispatch_pending_jobs` recovery, and idempotent Celery worker (`at-least-once` delivery).
+- **Phase 3 — Hybrid Safety Evaluation:**
+  - Versioned policy management (`POST /api/v1/policies`, `GET /api/v1/policies`, `PATCH /api/v1/policies/{policy_id}/status`) with concurrency-safe versioning and immutable policy snapshots.
+  - Deterministic policy engine (`prohibited_phrases`, `mandatory_disclosures`, `prohibited_pii_requests`).
+  - Replaceable LLM safety evaluator (`LLMEvaluatorProvider`) with untrusted-data framing, strict Pydantic JSON validation, and transcript/policy evidence verification.
+  - Explicit result reconciliation (`compliant`, `flagged`, `needs_review`, `evaluation_failed`) and deterministic call-level aggregation (`evaluation_failed > needs_review > flagged > compliant`).
 
 ## Local Setup (Python 3.12 + `uv`)
 

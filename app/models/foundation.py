@@ -50,6 +50,7 @@ class Call(Base):
     request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     source_type: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    aggregate_outcome: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     trace_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
@@ -120,6 +121,12 @@ class Evaluation(Base):
         nullable=False,
         index=True,
     )
+    transcript_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("transcripts.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     policy_key: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     policy_version: Mapped[int] = mapped_column(Integer, nullable=False)
     policy_snapshot_json: Mapped[dict[str, Any]] = mapped_column(
@@ -129,8 +136,16 @@ class Evaluation(Base):
         String(255), nullable=False, unique=True, index=True
     )
     status: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    outcome: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    llm_provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    llm_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    prompt_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    deterministic_result_json: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict
+    )
+    llm_result_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    reconciliation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
@@ -161,7 +176,13 @@ class Violation(Base):
         nullable=False,
         index=True,
     )
+    rule_id: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    detection_method: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="deterministic", index=True
+    )
     severity: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    requires_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     evidence_span: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     rationale: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

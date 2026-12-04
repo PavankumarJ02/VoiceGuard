@@ -48,6 +48,14 @@ class Settings(BaseSettings):
         "audio/mp4,audio/m4a,audio/ogg,audio/flac,audio/webm"
     )
 
+    llm_provider: str = "disabled"
+    llm_model: str = "none"
+    llm_prompt_version: str = "v1"
+    llm_api_url: str | None = None
+    llm_api_key: str | None = None
+    llm_timeout_seconds: float = Field(default=10.0, gt=0.1, le=120.0)
+    llm_confidence_threshold: float = Field(default=0.75, ge=0.0, le=1.0)
+
     otel_service_name: str = "voiceguard-api"
     otel_enabled: bool = True
 
