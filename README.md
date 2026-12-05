@@ -2,7 +2,7 @@
 
 Production-style AI Voice Agent Safety and Compliance Monitoring Platform for the **Yubi Engineering Campus Challenge**.
 
-> **Status:** Challenge submission ready (verified locally with SQLite, Vitest, and Next.js build; Docker/PostgreSQL/Redis runtime validation requires a Docker-enabled host).
+> **Status:** Challenge submission ready (verified locally with pytest, Vitest, Next.js build, and end-to-end Docker Compose with PostgreSQL, Redis, Alembic migrations, Celery worker, Next.js dashboard, and `sample-workflow`).
 
 ## Architecture Overview
 
@@ -74,5 +74,5 @@ Executed locally in `output-json` mode (local JSON report only; not persisted to
 
 **Known Limitations:**
 - Mock/deterministic providers only; not proof of live Whisper/LLM performance or 100,000-calls/day capacity.
-- `medium` (1,000), `stress` (5,000), and `extended` (10,000) Locust workloads and Docker Compose were not run on this host.
+- `medium` (1,000), `stress` (5,000), and `extended` (10,000) Locust workloads were not run on this host (`smoke` benchmark persisted to PostgreSQL via Docker Compose).
 - `VOICEGUARD_DASHBOARD_ROLE` is a single server-configured demo role; production requires OIDC/SSO, TLS, and CORS/TrustedHost allowlists.
