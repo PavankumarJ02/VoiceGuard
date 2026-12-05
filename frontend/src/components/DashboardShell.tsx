@@ -64,7 +64,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   VOICEGUARD
                 </span>
                 <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/40">
-                  Live Desk
+                  {session?.demoMode ? "Vercel Showcase (10 Calls)" : "Live Desk"}
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-400">

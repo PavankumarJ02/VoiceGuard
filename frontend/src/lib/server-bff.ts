@@ -6,27 +6,37 @@ const ALLOWED_ROLES: ReadonlySet<DashboardRole> = new Set([
   "system_admin",
 ]);
 
+export function isStandaloneDemoEnabled(): boolean {
+  if (process.env.VOICEGUARD_STANDALONE_DEMO === "true") {
+    return true;
+  }
+  return process.env.VERCEL === "1" && !process.env.VOICEGUARD_API_URL;
+}
+
 /**
  * Resolve the single server-configured dashboard role.
  * Browser clients cannot override or escalate this role.
  * Production deployments must replace this with real OIDC/SSO identity & RBAC.
  */
 export function getServerDashboardRole(): DashboardRole {
-  const configured = (process.env.VOICEGUARD_DASHBOARD_ROLE || "compliance_reviewer").trim();
+  const defaultRole = isStandaloneDemoEnabled() ? "compliance_admin" : "compliance_reviewer";
+  const configured = (process.env.VOICEGUARD_DASHBOARD_ROLE || defaultRole).trim();
   if (ALLOWED_ROLES.has(configured as DashboardRole)) {
     return configured as DashboardRole;
   }
-  return "compliance_reviewer";
+  return defaultRole;
 }
 
 export function getServerSession(): DashboardSession {
   const role = getServerDashboardRole();
+  const demoMode = isStandaloneDemoEnabled();
   return {
     role,
     canReview: role === "compliance_reviewer" || role === "compliance_admin",
     canManagePolicies: role === "compliance_admin",
     canRetryJobs: role === "system_admin",
     canViewSystemHealth: role === "system_admin" || role === "compliance_admin",
+    ...(demoMode ? { demoMode: true } : {}),
   };
 }
 

@@ -5,7 +5,9 @@ import {
   getServerApiKeyForRole,
   getServerDashboardRole,
   isAllowedBackendPath,
+  isStandaloneDemoEnabled,
 } from "@/lib/server-bff";
+import { handleShowcaseRequest } from "@/lib/vercel-showcase";
 
 async function proxyRequest(
   request: NextRequest,
@@ -20,6 +22,20 @@ async function proxyRequest(
 
   // Always resolve role & key strictly from server-side config; ignore any client headers.
   const role = getServerDashboardRole();
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const body = hasBody ? await request.text() : undefined;
+
+  if (isStandaloneDemoEnabled()) {
+    const result = handleShowcaseRequest(
+      request.method,
+      joined,
+      request.nextUrl.searchParams,
+      body,
+      role
+    );
+    return NextResponse.json(result.body, { status: result.status });
+  }
+
   const apiKey = getServerApiKeyForRole(role);
   if (!apiKey) {
     return NextResponse.json(
@@ -32,9 +48,6 @@ async function proxyRequest(
   request.nextUrl.searchParams.forEach((value, key) => {
     targetUrl.searchParams.append(key, value);
   });
-
-  const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const body = hasBody ? await request.text() : undefined;
 
   try {
     const upstream = await fetch(targetUrl.toString(), {

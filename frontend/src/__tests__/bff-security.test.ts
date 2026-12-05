@@ -63,4 +63,24 @@ describe("BFF security & role isolation", () => {
     const bodyText = await res.text();
     expect(bodyText).not.toContain("secret-reviewer-key-999");
   });
+
+  it("serves 10-call standalone showcase on Vercel when VOICEGUARD_API_URL is unset", async () => {
+    delete process.env.VOICEGUARD_API_URL;
+    process.env.VERCEL = "1";
+    delete process.env.VOICEGUARD_DASHBOARD_ROLE;
+
+    const sessRes = await getSessionRoute();
+    const sessJson = await sessRes.json();
+    expect(sessJson.role).toBe("compliance_admin");
+    expect(sessJson.demoMode).toBe(true);
+
+    const callsReq = new NextRequest("http://localhost:3000/api/bff/dashboard/calls");
+    const callsRes = await proxyGet(callsReq, {
+      params: Promise.resolve({ path: ["dashboard", "calls"] }),
+    });
+    expect(callsRes.status).toBe(200);
+    const callsJson = await callsRes.json();
+    expect(callsJson.total).toBe(10);
+    expect(callsJson.items).toHaveLength(10);
+  });
 });
