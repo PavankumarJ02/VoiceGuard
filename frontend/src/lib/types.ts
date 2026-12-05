@@ -6,6 +6,7 @@ export interface DashboardSession {
   canManagePolicies: boolean;
   canRetryJobs: boolean;
   canViewSystemHealth: boolean;
+  demoMode?: boolean;
 }
 
 export interface ViolationTrendPoint {
