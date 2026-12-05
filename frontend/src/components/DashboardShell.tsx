@@ -52,6 +52,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#f1f3f7] text-slate-950">
+      <div className="border-b border-blue-500/40 bg-blue-700 px-4 py-2 text-center text-white">
+        <p className="mx-auto max-w-7xl text-xs font-black uppercase tracking-widest sm:text-sm">
+          Company Assignment — AI Voice Agent Safety &amp; Compliance Verification
+        </p>
+      </div>
       <header className="sticky top-0 z-30 border-b-4 border-blue-600 bg-slate-950 text-white shadow-lg">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link href="/" className="flex items-center gap-3 group focus:outline-none">
@@ -64,7 +69,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   VOICEGUARD
                 </span>
                 <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/40">
-                  {session?.demoMode ? "Vercel Showcase (10 Calls)" : "Live Desk"}
+                  Live Desk
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-400">

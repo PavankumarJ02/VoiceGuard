@@ -791,7 +791,7 @@ export function handleShowcaseRequest(
   if (method === "GET" && cleanPath === "dashboard/system-health") {
     const health: SystemHealthResponse = {
       api_status: "ok",
-      api_status_note: "Vercel Showcase BFF active (10-call deterministic showcase dataset)",
+      api_status_note: "Compliance Desk BFF active (10-call deterministic showcase dataset)",
       postgres_status: "ok",
       redis_status: "ok",
       queue_name: "celery",
