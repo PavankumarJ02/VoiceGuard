@@ -1,12 +1,10 @@
-# VoiceGuard — Submission Document (DRAFT)
+# VoiceGuard — Submission Document
 
 - **Problem Number & Title:** Problem 4 - AI Voice Agent Safety & Invariant Verification
-- **Candidate Name:** `J PAVAN KUMAR
-- **Institution & Roll Identifier:** 23BCE9309
-- **GitHub Repository Link:** `[REQUIRED_USER_INPUT]`
-- **Target Commit Hash:** `[REQUIRED_USER_INPUT]`
-
-> **DRAFT NOTICE:** Pending the four `[REQUIRED_USER_INPUT]` fields above before final freeze.
+- **Candidate Name:** J PAVAN KUMAR
+- **Institution & Roll Identifier:** VIT-AP University | 23BCE9309
+- **GitHub Repository Link:** https://github.com/PavankumarJ02/VoiceGuard
+- **Target Commit Hash:** `215fc3af5d93535e97b81b43091375f41e6edda3`
 
 ## 1. Problem Definition
 
@@ -48,7 +46,7 @@ The Next.js 15 + TypeScript + Tailwind CSS dashboard (`frontend/`) connects excl
 Executed locally in `output-json` mode (in-process, deterministic mock providers, not persisted to PostgreSQL):
 - `dev_v1` (`smoke`, 16 items): `tp=10, fp=0, tn=32, fn=0`, `precision=1.0, recall=1.0, f1_score=1.0`, `needs_review_pairs=6`, `error_count=2`, `p50=0.058 ms`, `p95=0.219 ms`, `throughput=14456.09 req/s`.
 - `holdout_v1` (`small`, 104 items): `tp=52, fp=0, tn=221, fn=0`, `precision=1.0, recall=1.0, f1_score=1.0`, `needs_review_pairs=39`, `error_count=13`, `p50=0.052 ms`, `p95=0.198 ms`, `throughput=13009.27 req/s`.
-- **Limitations:** `medium`/`stress`/`extended` Locust workloads, Docker Compose, live PostgreSQL/Redis, and live Whisper/LLM calls were not run locally (unavailable on this host).
+- **Limitations:** `medium`/`stress`/`extended` Locust workloads and live Whisper/LLM calls were not run (deterministic/disabled providers used; full Docker Compose stack, PostgreSQL persistence, Redis, Celery worker, and dashboard were verified end-to-end).
 
 ## 7. Trade-Off Analysis & Scalability Limits
 

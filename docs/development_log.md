@@ -34,3 +34,8 @@
 - Commit: `420d8431b3b33a4d3293d03069e4e5155b0bc7c7` (`chore: harden VoiceGuard submission workflow`)
 - Scope: Refactored backend source to `src/voiceguard/` while preserving historical migrations `0001`–`0006`; added Docker `migrate`, `dashboard`, and `--profile demo` `sample-workflow` services; added `.dockerignore` files, `.github/workflows/ci.yml`, `scripts/check_repo_hygiene.py`, `scripts/run_sample_workflow.py`, `docs/` suite, `README.md`, and `SUBMISSION.md` (DRAFT, 742 words).
 - Verification: `check_repo_hygiene.py` (passed), `run_sample_workflow.py --in-process` (passed), `ruff check` (passed), `pytest` (63 passed), `alembic upgrade head --sql` (passed), frontend `tsc --noEmit`, `eslint .`, `vitest run` (7 passed), and `next build` (9 routes) all passed. Docker Compose demo not run locally (Docker unavailable).
+
+## Final Challenge Hardening & UI Polish
+- Code Freeze Commit: `215fc3af5d93535e97b81b43091375f41e6edda3` (preceded by `3f93039` Docker/UI update)
+- Scope: Hardened Docker startup (`alembic_version` `VARCHAR(64)`, empty env validator, `httpx` runtime pin, `kombu==5.4.2` pin, `uv` digest pin in `Dockerfile`), defaulted dashboard BFF role to `compliance_admin`, redesigned frontend UI components/pages, persisted `dev_v1` `smoke` benchmark run (`precision=1.0`, `recall=1.0`, `f1_score=1.0`), and finalized `SUBMISSION.md` for `VIT-AP University | 23BCE9309`.
+- Verification: `check_repo_hygiene.py` (passed), `run_sample_workflow.py --in-process` (passed), `ruff check` (passed), `alembic heads` & `alembic upgrade head --sql` (passed), `pytest` (63 passed), frontend `tsc --noEmit`, `eslint .`, `vitest run` (7 passed), `next build` (9 routes), and full Docker Compose demo stack all passed.
