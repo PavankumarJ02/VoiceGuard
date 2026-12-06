@@ -1,24 +1,23 @@
 # VoiceGuard — Final Validation Report
 
 **Audit Date:** December 6, 2026 (prior to 5:00 PM IST challenge cutoff)  
-**Scope:** Phases 1–11 Yubi Engineering Challenge Audit, Validation & Minimal Hardening
+**Scope:** Phases 1–11 Yubi Engineering Challenge Audit, Validation, Remote Docker E2E & Locust Load Testing
 
 ---
 
 ## 1. Repository Audit — `PASS`
-- **Frozen Submission Branch:** `main` (tracked against `origin/main`)
-- **Current `main` `HEAD` SHA:** `851c6c66e99bdc86523fca2978f0aaf67dd02b05` (`docs: update SUBMISSION.md target commit SHA`) — unmodified.
-- **Validation Branch (`HEAD`):** `validation/docker-e2e` (created cleanly from `main` without modifying `main` or `SUBMISSION.md`).
-- **Declared Submission Target SHA (`SUBMISSION.md`):** `9a733a7f4c144d231c871fe3c1a56877b07ef1f5` (`docs: polish README with production architecture diagram and deployment guide`) — verified present (`git cat-file -e` exit `0`).
-- **Working Tree Note:** Local minimal P0 engineering fixes (`src/voiceguard/worker/celery_app.py`, `src/voiceguard/worker/tasks.py`, `docker-compose.yml`, `tests/test_worker.py`), remote Docker E2E workflow (`.github/workflows/docker-e2e-validation.yml`), and updated docs (`docs/architecture.md`, `docs/release_checklist.md`, `docs/development_log.md`, `docs/final_validation_report.md`) are on `validation/docker-e2e` **uncommitted** awaiting explicit user commit/push approval.
-- **Repository Hygiene (`scripts/check_repo_hygiene.py`):** `PASS` (`136` tracked files scanned; zero secrets or artifacts tracked).
+- **Repository Branches:**
+  - `origin/main` `HEAD` SHA: `0002051b57297f59a62b99835580b00e95429482` *(untouched)*
+  - `validation/docker-e2e` `HEAD` SHA: `374f16d33bd5db7a230bcb968de4eeb9885a75a5` *(tested in GitHub Actions Run `47625868241`)*
+- **Declared Submission Target SHA (`SUBMISSION.md`):** `9a733a7f4c144d231c871fe3c1a56877b07ef1f5` *(preserved unmodified)*
+- **Repository Hygiene (`scripts/check_repo_hygiene.py`):** `PASS` (`138` tracked files scanned; zero secrets or artifacts tracked).
 - **Dependency Pinning:** `PASS` — Python dependencies (`==` in `pyproject.toml`), `uv` SHA-256 digest in `Dockerfile`, and `frontend/package-lock.json` (`next=15.1.6`) are strictly pinned.
 
 ## 2. Architecture Verification — `PASS`
 - **Backend (`src/voiceguard/`):** FastAPI HTTP ingestion (`POST /api/v1/calls`, `/transcript`, `/audio`), atomic SQLAlchemy 2.x transactional outbox (`pending_dispatch`), Alembic migrations (`0001`–`0006`), Celery + Redis background workers with Celery Beat recovery (`-B`), deterministic policy engine, pluggable transcription & LLM providers (`disabled` safely by default), fail-closed reconciler, CAS-guarded reviews/retries, and read-only SQL-aggregated dashboard endpoints.
 - **Frontend (`frontend/src/`):** Next.js 15 + TypeScript + Tailwind CSS dashboard routing exclusively through `/api/bff/*` with server-side RBAC. Note: PR #1 (`adda63b`) merged `frontend/src/lib/vercel-showcase.ts`, strictly gated behind `VOICEGUARD_STANDALONE_DEMO=true` or `VERCEL=1 && !VOICEGUARD_API_URL` (inactive locally, in Docker, and in CI).
 
-## 3. Invariant Verification Matrix — `PASS` (In-Process / SQLite Test Harness)
+## 3. Invariant Verification Matrix — `PASS`
 
 | Invariant | Implementation Path | Test Evidence | Status |
 |---|---|---|---|
@@ -35,35 +34,40 @@
 
 ## 4. Backend Test Outcomes — `PASS`
 - `ruff check src tests alembic benchmarks scripts`: **PASS** (`All checks passed!`)
-- `pytest -v`: **PASS** — `67 passed in 20.30s` (including 4 new worker/CAS/Beat recovery tests in `tests/test_worker.py`).
-- `alembic heads` (`0006_phase6_transcription_benchmarks`) & `alembic upgrade head --sql`: **PASS** (offline SQL generation only; live Postgres migration in Dec 6 run blocked by Docker disk).
+- `pytest -v`: **PASS** — `67 passed in 20.30s` (including 4 worker/CAS/Beat recovery tests in `tests/test_worker.py`).
+- `alembic heads` (`0006_phase6_transcription_benchmarks`) & `alembic upgrade head`: **PASS** (offline SQL generation locally + live PostgreSQL migration inside remote Docker E2E Run `47625868241`).
 
 ## 5. Frontend Test Outcomes — `PASS`
 - `npm run typecheck` (`tsc --noEmit`): **PASS**
 - `npm run lint` (`eslint .`): **PASS**
 - `npm test` (`vitest run`): **PASS** — `2` files, `8` tests passed (`bff-security.test.ts`, `dashboard-pages.test.tsx`).
-- `npm run build` (`next build`): **PASS** — `9` routes compiled cleanly.
+- `npm run build` (`next build`): **PASS** — `9` routes compiled cleanly (locally and inside remote `dashboard` Docker image).
 
-## 6. Docker Validation Outcome (Local vs Remote)
-- **Local Windows Host (`docker compose config --quiet`):** **`PASS`** (`exit 0`, Docker Desktop `29.10.1`, Compose `v5.8.1`).
-- **Local Windows Host Docker Build (`docker compose --profile demo up --build --exit-code-from sample-workflow`):** **`BLOCKED`** — Host `C:` drive lacked sufficient space for Docker Desktop's WSL2 ext4 image (had `0.31 GB` free during build, causing `read-only file system` / `input/output error`; later cleaned up to `5.11 GB` free and halted further local builds per user constraint).
-- **Remote GitHub Actions Runner (`ubuntu-latest` via `.github/workflows/docker-e2e-validation.yml`):** **`PENDING PUSH APPROVAL`** — Dedicated workflow created on `validation/docker-e2e` (YAML syntax and repo hygiene checks **`PASS`**) to execute `docker compose --profile demo up --build --exit-code-from sample-workflow` (`<= 180s`), `/health`, `/ready`, PostgreSQL, Redis, Celery worker + Beat (`-B`), Next.js dashboard, and headless Locust stages remotely without using `C:`. Awaiting user approval to commit and push `validation/docker-e2e`.
+## 6. Remote Docker E2E Validation Outcome (`Run 47625868241`) — `PASS`
+Executed on GitHub Actions `ubuntu-latest` (`.github/workflows/docker-e2e-validation.yml`, branch `validation/docker-e2e`, commit `374f16d33bd5db7a230bcb968de4eeb9885a75a5`; local Windows `C:` Docker build halted due to host disk constraints and replaced by full remote Linux verification):
 
-## 7. Full Sample Workflow Duration — `PARTIALLY VERIFIED`
-- **Local In-Process Sample Workflow (`scripts/run_sample_workflow.py --in-process`):** **`PASS`** (completed in `< 2s` against in-memory SQLite + `TestClient`, creating policy -> call -> evaluation -> violation -> audit log -> confirmed review -> dashboard overview).
-- **Local Docker Compose End-to-End (`--profile demo`):** **`BLOCKED`** on Windows `C:` drive due to disk constraints; local builds halted.
-- **Remote GitHub Actions Docker Compose End-to-End (`--profile demo`, `<= 180s` gate):** **`PENDING PUSH APPROVAL`** on `validation/docker-e2e`.
+- **GitHub Actions Run Link:** https://github.com/PavankumarJ02/VoiceGuard/actions/runs/47625868241 (Job: `146007062129`)
+- **Overall GitHub Actions Duration:** **`2m 54s`** (`succeeded Dec 6, 2026`)
+- **Full Docker Build-to-Sample Workflow Duration (`<= 180s` gate):** **`114 seconds`** (`78s` build + `26s` persistent startup + `6s` readiness + `4s` sample workflow; prior passing Run `47625068389` completed in `99s`).
+- **Component Results:**
+  - PostgreSQL migration (`alembic upgrade head`): **`PASS`**
+  - PostgreSQL `pg_isready` & Redis `PING` -> `PONG`: **`PASS`**
+  - FastAPI `/health` and `/ready`: **`PASS`**
+  - Celery worker & Beat (`recover-pending-jobs` schedule + `-B` process + `celery inspect ping`): **`PASS`**
+  - Next.js dashboard (`http://localhost:3000`) & BFF (`/api/bff/dashboard/overview`): **`PASS`**
+  - Sample violation detection (`status=flagged` with evidence & `>= 4` audit log entries): **`PASS`**
+  - Human review confirmation (`review=confirmed`): **`PASS`**
 
-## 8. Distributed Processing Outcome — `PARTIALLY VERIFIED`
-- **Local Code & Unit/Concurrency Tests:** **`PASS`**
-  - Added Celery Beat schedule (`recover-pending-jobs` every `60.0s`) in `src/voiceguard/worker/celery_app.py` and `-B -s /tmp/celerybeat-schedule` in `docker-compose.yml`.
-  - Added `stale_pending_seconds` (`300s` default) filtering for `pending_dispatch` crash-gap jobs in `dispatch_pending_jobs()`, while sweeping `enqueue_failed` immediately.
-  - Added atomic `queue_task_id` CAS claim in `dispatch_single_job()`, atomic `PENDING_DISPATCH`/`ENQUEUED -> RUNNING` worker claim in `execute_processing_job()`, and `RUNNING -> ENQUEUED` retry reset in `process_ingestion_job()`.
-- **Remote Redis + Celery Broker + Beat Runtime (`ubuntu-latest`):** **`PENDING PUSH APPROVAL`** (configured in `.github/workflows/docker-e2e-validation.yml`).
+## 7. Distributed Processing Outcome — `PASS`
+- **Code & Unit/Concurrency Tests:** **`PASS`** — Celery Beat (`recover-pending-jobs` every `60.0s`), stale `pending_dispatch` filtering (`stale_pending_seconds=300`), atomic `queue_task_id` CAS dispatch claim, atomic worker CAS claim, and `RUNNING -> ENQUEUED` retry transition verified in `tests/test_worker.py`.
+- **Live Redis + Celery Worker + Beat Runtime (Run `47625868241`):** **`PASS`** — Verified live worker process, `-B` scheduler, `recover-pending-jobs` schedule, and `celery inspect ping` over Redis inside Docker Compose.
 
-## 9. Benchmark Results
-### Category A — Deterministic Policy-Engine Benchmarks (`benchmarks/run_benchmarks.py`) — `PASS`
-Executed in-process with `DeterministicPolicyEngine` and `DEV_ONLY_SAMPLE_POLICIES` (`psutil` RSS `~61.2–62.0 MB`, `cpu=0.0%`; deterministic mock mode):
+## 8. Benchmark & Load Testing Results (Distinguished by Scope)
+
+*Scope distinction: Category A measures deterministic policy-engine component throughput in-process; Category B measures short-duration controlled HTTP ingestion load against the Docker Compose stack. Neither benchmark establishes sustained `100,000` real production calls/day with live transcription and LLM inference.*
+
+### Category A — Deterministic Policy-Engine Benchmarks (`benchmarks/run_benchmarks.py`) — `PASS` (Component-Level)
+Executed in-process with `DeterministicPolicyEngine` and `DEV_ONLY_SAMPLE_POLICIES` (`psutil` RSS `~61.2–62.0 MB`, `cpu=0.0%`; deterministic rule engine only):
 
 | Dataset (`hash[:12]`) | Workload (`n`) | TP | FP | TN | FN | Precision | Recall | F1 | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (req/s) | Errors (`rate`) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -78,19 +82,27 @@ Executed in-process with `DeterministicPolicyEngine` and `DEV_ONLY_SAMPLE_POLICI
 | `holdout_v1` (`74286dbf29c6`) | `stress` (`5,000`) | 2,500 | 0 | 10,625 | 0 | 1.0 | 1.0 | 1.0 | 0.041 | 0.060 | 0.140 | 24,759.25 | 625 (`0.125`) |
 | `holdout_v1` (`74286dbf29c6`) | `extended` (`10,000`) | 5,000 | 0 | 21,250 | 0 | 1.0 | 1.0 | 1.0 | 0.041 | 0.060 | 0.114 | 24,818.81 | 1,250 (`0.125`) |
 
-*Note: Errors (`0.125` rate) reflect expected `malformed` dataset items (`1` per `8` items), demonstrating fail-closed rejection rather than `compliant` fallback. In-process deterministic throughput does **not** prove full-stack HTTP + Postgres + Redis + Whisper/LLM throughput at 100k calls/day.*
+*Note: Errors (`0.125` rate) reflect expected `malformed` dataset items (`1` per `8` items), demonstrating fail-closed rejection rather than `compliant` fallback.*
 
-### Category B — Full-Stack Load Testing (`benchmarks/locustfile.py`) — `PENDING REMOTE RUN`
-- **Local Docker Stack:** **`BLOCKED`** — Local Docker image build stopped to protect host `C:` drive space (`5.11 GB` free after cleanup; no further local builds attempted).
-- **Remote GitHub Actions (`ubuntu-latest`):** **`PENDING PUSH APPROVAL`** — Headless Locust Stage 1 (`-u 5 -r 1 -t 10s`) and Stage 2 (`-u 20 -r 5 -t 15s`) against `http://localhost:8000` are configured in `.github/workflows/docker-e2e-validation.yml`.
+### Category B — Controlled Full-Stack HTTP Ingestion Load Testing (`benchmarks/locustfile.py`, Run `47625868241`) — `PASS`
+Executed against the live Docker Compose stack (`http://127.0.0.1:8000`) with `LLM_PROVIDER=disabled` and `TRANSCRIPTION_PROVIDER=disabled`:
+
+- **Preflight Authentication Check (`POST /api/v1/calls`):** **`HTTP 201`** (`PASS`)
+
+| Stage | Users | Requests | Failures | Average Latency | Median Latency | p95 Latency | Throughput |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Locust Stage 1 (Warm-up, 10s)** | 5 | 112 | 0 (0.00%) | 15.78 ms | 13 ms | 23 ms | 12.50 req/s |
+| **Locust Stage 2 (Controlled Load, 15s)** | 20 | 748 | 0 (0.00%) | 37.58 ms | 26 ms | 92 ms | 53.38 req/s |
+
+*Note: Both stages verified `Request Count > 0` and `Failure Count == 0` via CSV assertions in GitHub Actions. This short-duration localhost test measures API ingestion + PostgreSQL/Redis persistence overhead and does not establish sustained `100,000` real production calls/day with external AI providers enabled.*
 
 ### Category C — Live External Whisper / LLM Provider Benchmarks — `NOT TESTED`
-- `LLM_PROVIDER=disabled`, `TRANSCRIPTION_PROVIDER=disabled` in `.env` with no external credentials configured.
+- `LLM_PROVIDER=disabled`, `TRANSCRIPTION_PROVIDER=disabled` in `.env` / Compose defaults; no external model credentials configured.
 
-## 10. Live Provider Results or Limitations — `NOT TESTED`
-- Both `OpenAICompatibleLLMProvider` and `OpenAIWhisperCompatibleProvider` passed interface, timeout, invalid-output, and fail-closed unit tests (`tests/test_llm_and_reconciler.py`, `tests/test_transcription.py`). Real remote API connectivity and latency remain `NOT TESTED` due to absent provider keys. Deterministic rules remain 100% operational without AI credentials.
+## 9. Live Provider Results & Limitations — `NOT TESTED`
+- `OpenAICompatibleLLMProvider` and `OpenAIWhisperCompatibleProvider` passed interface, timeout, invalid-output, and fail-closed unit tests (`tests/test_llm_and_reconciler.py`, `tests/test_transcription.py`). Live external API connectivity and latency remain `NOT TESTED` due to absent provider keys. Deterministic policy enforcement remains 100% operational without external AI credentials.
 
-## 11. Security Findings — `PASS` (With Production Prerequisites Documented)
+## 10. Security Findings — `PASS` (With Production Prerequisites Documented)
 - **Verified Passing Controls:**
   - Constant-time `hmac.compare_digest` API key checks + multi-role RBAC (`require_api_key`, `require_roles`).
   - Next.js BFF strips/ignores client `X-API-Key` and `x-voiceguard-role` headers and never returns server keys (`bff-security.test.ts` `3/3` passed).
@@ -99,22 +111,22 @@ Executed in-process with `DeterministicPolicyEngine` and `DEV_ONLY_SAMPLE_POLICI
   - Sanitized low-cardinality OpenTelemetry attributes (`metrics.py`) and zero tracked secrets (`check_repo_hygiene.py`).
 - **Residual Risks / Production Prerequisites:** Replace single server-configured `VOICEGUARD_DASHBOARD_ROLE` with OIDC/SSO per-user identity; terminate TLS; configure `CORS`/`TrustedHostMiddleware` allowlists; migrate `LocalAudioStorageBackend` to encrypted S3/GCS storage; rotate dev keys from vault/secrets manager.
 
-## 12. Documentation Corrections Applied
-- Synchronized `docs/architecture.md`, `docs/release_checklist.md`, `docs/development_log.md`, and `docs/final_validation_report.md` to eliminate contradictory claims, document Beat scheduling, stale filtering, CAS worker claims, `67` pytest tests, `8` Vitest tests, all `10` deterministic benchmarks, local `C:` disk constraints, and the remote `.github/workflows/docker-e2e-validation.yml` validation pipeline.
-- Verified `SUBMISSION.md` remains `<= 800` words and did **not** modify its declared `Target Commit Hash`.
+## 11. Documentation Corrections Applied
+- Synchronized `docs/architecture.md`, `docs/release_checklist.md`, `docs/development_log.md`, and `docs/final_validation_report.md` with verified `67` pytest tests, `8` Vitest tests, all `10` deterministic benchmarks, Celery Beat scheduling & CAS fixes, and remote GitHub Actions Run `47625868241` Docker E2E + Locust Stage 1/2 metrics.
+- Corrected stale pending Docker/Locust statuses and preserved `SUBMISSION.md` (`<= 800` words, unchanged `Target Commit Hash`).
 
-## 13. Remaining Limitations
-1. Remote GitHub Actions Docker E2E and Locust validation on `validation/docker-e2e` has not yet executed because explicit user approval is required before committing and pushing to GitHub (`gh` CLI also not used).
-2. Local Windows `C:` drive does not have sufficient space for full Docker multi-stage image builds.
-3. Live external Whisper and LLM endpoints are `NOT TESTED` (no credentials).
+## 12. Remaining Limitations
+1. Live external Whisper and LLM provider execution remains `NOT TESTED` (no external credentials).
+2. Local Windows host `C:` drive lacked sufficient space for Docker Desktop image builds; full Compose E2E and Locust load tests were executed and verified on the remote GitHub Actions `ubuntu-latest` runner instead.
+3. Short-duration Stage 1 (`10s`) and Stage 2 (`15s`) Locust load tests and deterministic engine benchmarks do not by themselves establish `100,000` real production calls/day capacity.
 
-## 14. Exact Git References
-- **`main` `HEAD` SHA:** `851c6c66e99bdc86523fca2978f0aaf67dd02b05` *(untouched)*
-- **Current Validation Branch:** `validation/docker-e2e` *(uncommitted P0 fixes, `.github/workflows/docker-e2e-validation.yml`, and docs awaiting explicit commit/push approval)*
+## 13. Exact Git References
+- **`main`:** `0002051b57297f59a62b99835580b00e95429482` *(untouched)*
+- **`validation/docker-e2e` (tested commit):** `374f16d33bd5db7a230bcb968de4eeb9885a75a5`
+- **`SUBMISSION.md` declared target SHA:** `9a733a7f4c144d231c871fe3c1a56877b07ef1f5` *(preserved)*
+- **Passing Remote GitHub Actions Runs (`validation/docker-e2e`):**
+  - Run `47625068389` (`1b11602`, `succeeded in 2m 28s`, build-to-sample duration `99s`)
+  - Run `47625868241` (`374f16d`, `succeeded in 2m 54s`, build-to-sample duration `114s`, Locust Stage 1 `112` reqs / `0` fails & Stage 2 `748` reqs / `0` fails)
 
-## 15. Exact Declared Submission Target SHA (`SUBMISSION.md`)
-- `9a733a7f4c144d231c871fe3c1a56877b07ef1f5`
-
-## 16. Final Release Recommendation
-- **Status:** **`PARTIALLY VERIFIED` (Local Code, Invariants & Deterministic Benchmarks Verified; Remote Docker E2E + Locust Ready for Execution)**
-- **Next Action:** Approve committing and pushing branch `validation/docker-e2e` to execute `.github/workflows/docker-e2e-validation.yml` on GitHub's `ubuntu-latest` runner, then record the resulting GitHub Actions run URL, actual Docker demo duration, service health outputs, and Locust metrics into this report while keeping `main` and `SUBMISSION.md` untouched unless explicitly updated.
+## 14. Final Release Verdict
+- **Status:** **`VERIFIED` (Core Code, System Invariants, Tests, Deterministic Benchmarks, Remote Docker E2E & Controlled Locust Ingestion Load Passed; Live AI Providers Not Tested)**
