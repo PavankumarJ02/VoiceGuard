@@ -87,7 +87,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: voiceguard-worker
-    command: celery -A voiceguard.worker.celery_app:celery_app worker --loglevel=INFO
+    command: celery -A voiceguard.worker.celery_app:celery_app worker -B --loglevel=INFO -s /tmp/celerybeat-schedule
     env_file:
       - .env.example
     environment:
