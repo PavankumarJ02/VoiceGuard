@@ -25,84 +25,117 @@ jobs:
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
 
-      - name: Run timed end-to-end Docker demo (<= 180s)
+      - name: Phase A - Build Docker images (demo profile)
         run: |
           set -euo pipefail
           start_ts=$(date +%s)
-          docker compose --profile demo up --build --exit-code-from sample-workflow
-          end_ts=$(date +%s)
-          elapsed=$((end_ts - start_ts))
-          echo "DEMO_DURATION_SECONDS=${elapsed}"
-          if [ "$elapsed" -gt 180 ]; then
-            echo "ERROR: Sample workflow exceeded 180s limit (${elapsed}s)"
-            exit 1
-          fi
+          echo "DEMO_START_TS=${start_ts}" >> "$GITHUB_ENV"
+          docker compose --profile demo build
 
-      - name: Verify sample workflow output (violation, evidence, audit, review, dashboard)
-        run: |
-          set -euo pipefail
-          sample_logs=$(docker compose --profile demo logs --no-color sample-workflow)
-          echo "$sample_logs"
-          echo "$sample_logs" | grep -q "Sample workflow passed:"
-          echo "$sample_logs" | grep -q "status=flagged"
-          echo "$sample_logs" | grep -q "review=confirmed"
-
-      - name: Start persistent services and verify health & readiness
+      - name: Phase B - Start persistent stack in detached mode
         run: |
           set -euo pipefail
           docker compose up -d
           docker compose ps -a
 
-          # Bounded retry poll for /health and /ready
-          for i in $(seq 1 24); do
-            if curl -fsS http://localhost:8000/health > /tmp/health.json && curl -fsS http://localhost:8000/ready > /tmp/ready.json; then
-              echo "API health & ready passed on attempt ${i}"
-              break
-            fi
-            if [ "$i" -eq 24 ]; then
-              echo "ERROR: API /health or /ready did not become healthy in time"
-              exit 1
-            fi
-            sleep 5
-          done
-
-          cat /tmp/health.json
-          echo ""
-          cat /tmp/ready.json
-          echo ""
-
-          # Bounded retry poll for Next.js dashboard + server-side BFF
-          for i in $(seq 1 24); do
-            if curl -fsS -o /dev/null http://localhost:3000 && curl -fsS http://localhost:3000/api/bff/dashboard/overview > /tmp/dash_overview.json; then
-              echo "Dashboard & BFF overview passed on attempt ${i}"
-              break
-            fi
-            if [ "$i" -eq 24 ]; then
-              echo "ERROR: Dashboard did not respond in time"
-              exit 1
-            fi
-            sleep 5
-          done
-
-          cat /tmp/dash_overview.json
-          echo ""
-
-      - name: Verify PostgreSQL, Redis, Celery worker, and Celery Beat schedule
+      - name: Phase C - Verify API, database, Redis, worker, and dashboard readiness
         run: |
           set -euo pipefail
+          for i in $(seq 1 24); do
+            if curl -fsS http://localhost:8000/health > /tmp/health.json && curl -fsS http://localhost:8000/ready > /tmp/ready.json; then
+              echo "API /health and /ready passed on attempt ${i}"
+              break
+            fi
+            if [ "$i" -eq 24 ]; then
+              echo "ERROR: API /health or /ready did not become ready in time"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          for i in $(seq 1 24); do
+            if curl -fsS -o /dev/null http://localhost:3000; then
+              echo "Next.js dashboard responded HTTP 200 on attempt ${i}"
+              break
+            fi
+            if [ "$i" -eq 24 ]; then
+              echo "ERROR: Next.js dashboard did not respond in time"
+              exit 1
+            fi
+            sleep 5
+          done
+
           docker compose exec -T postgres pg_isready -U voiceguard -d voiceguard
           docker compose exec -T redis redis-cli ping | grep -q PONG
+
+          running_services=$(docker compose ps --services --filter "status=running")
+          echo "Running services:"
+          echo "$running_services"
+          for svc in postgres redis api worker dashboard; do
+            echo "$running_services" | grep -qx "$svc" || {
+              echo "ERROR: Expected service '${svc}' is not running"
+              exit 1
+            }
+          done
+
+      - name: Phase D - Execute sample workflow separately
+        run: |
+          set -euo pipefail
+          docker compose --profile demo run --rm sample-workflow 2>&1 | tee /tmp/sample_workflow.log
+          grep -q "Sample workflow passed:" /tmp/sample_workflow.log
+          grep -q "status=flagged" /tmp/sample_workflow.log
+          grep -q "review=confirmed" /tmp/sample_workflow.log
+
+      - name: Phase E - Enforce 3-minute end-to-end duration limit
+        run: |
+          set -euo pipefail
+          end_ts=$(date +%s)
+          elapsed=$((end_ts - DEMO_START_TS))
+          echo "DEMO_DURATION_SECONDS=${elapsed}"
+          if [ "$elapsed" -gt 180 ]; then
+            echo "ERROR: End-to-end build + startup + sample workflow exceeded 180s limit (${elapsed}s)"
+            exit 1
+          fi
+
+      - name: Phase F - Distributed service validation (PostgreSQL, Redis, Celery, Beat, BFF)
+        run: |
+          set -euo pipefail
+          echo "=== 1. PostgreSQL pg_isready ==="
+          docker compose exec -T postgres pg_isready -U voiceguard -d voiceguard
+
+          echo "=== 2. Redis PING ==="
+          docker compose exec -T redis redis-cli ping | grep -q PONG
+          echo "Redis PING -> PONG"
+
+          echo "=== 3 & 4. Celery worker process & Beat recovery schedule ==="
           docker compose exec -T worker python -c "from voiceguard.worker.celery_app import celery_app; sched = celery_app.conf.beat_schedule or {}; assert 'recover-pending-jobs' in sched, f'Missing beat schedule: {sched}'; print('Celery Beat schedule verified:', sched['recover-pending-jobs'])"
           docker compose exec -T worker python -c "import glob; cmds = [open(p, 'rb').read().replace(b'\x00', b' ').decode(errors='ignore') for p in glob.glob('/proc/[0-9]*/cmdline')]; assert any('celery' in c and 'worker' in c and '-B' in c for c in cmds), f'Celery worker+beat process not found: {cmds}'; print('Verified Celery worker + Beat processes running')"
-          docker compose exec -T worker celery -A voiceguard.worker.celery_app:celery_app inspect ping --timeout 10
-          docker compose logs --no-color --tail=60 worker
 
-      - name: Set up Python 3.12 and install Locust (pinned)
+          echo "=== 5. Celery inspect ping ==="
+          docker compose exec -T worker celery -A voiceguard.worker.celery_app:celery_app inspect ping --timeout 10
+
+          echo "=== 6. FastAPI /health and /ready ==="
+          curl -fsS http://localhost:8000/health
+          echo ""
+          curl -fsS http://localhost:8000/ready
+          echo ""
+
+          echo "=== 7. Next.js dashboard and BFF ==="
+          curl -fsS -o /dev/null http://localhost:3000
+          curl -fsS http://localhost:3000/api/bff/dashboard/overview > /tmp/dash_overview.json
+          cat /tmp/dash_overview.json
+          echo ""
+          python3 -c "import json; d = json.load(open('/tmp/dash_overview.json')); assert d.get('flagged_calls', 0) >= 1, f'Expected flagged_calls >= 1, got {d}'; print('Dashboard BFF overview verified:', d)"
+
+          echo "=== Recent Worker Logs ==="
+          docker compose logs --no-color --tail=40 worker
+
+      - name: Phase G (setup) - Set up Python 3.12 and install Locust (pinned)
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Run controlled headless Locust tests against localhost API
+      - name: Phase G - Run controlled headless Locust tests against localhost API
         env:
           VOICEGUARD_LOAD_API_KEY: dev-voiceguard-api-key-change-me
         run: |
@@ -125,6 +158,7 @@ jobs:
             --only-summary \
             --exit-code-on-error 1
 
+          echo "=== Locust Stage 2 CSV Stats ==="
           cat /tmp/locust_stats_stats.csv
 
       - name: Capture container logs on failure
@@ -135,7 +169,7 @@ jobs:
           echo "=== Container Logs ==="
           docker compose --profile demo logs --no-color --tail=200 || true
 
-      - name: Clean up containers and temporary runner resources
+      - name: Phase H - Clean up containers and temporary runner resources
         if: always()
         run: |
           docker compose --profile demo down -v --remove-orphans || true
