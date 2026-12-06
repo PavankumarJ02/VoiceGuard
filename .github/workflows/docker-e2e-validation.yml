@@ -140,26 +140,72 @@ jobs:
           VOICEGUARD_LOAD_API_KEY: dev-voiceguard-api-key-change-me
         run: |
           set -euo pipefail
+          export VOICEGUARD_LOAD_API_KEY
           echo "::add-mask::${VOICEGUARD_LOAD_API_KEY}"
           pip install --quiet "locust==2.32.4"
 
+          echo "=== Verify VOICEGUARD_LOAD_API_KEY reaches Python/Locust environment ==="
+          python -c "import os; k = os.environ.get('VOICEGUARD_LOAD_API_KEY', '').strip(); assert len(k) >= 8, 'Missing or empty VOICEGUARD_LOAD_API_KEY'; print('VOICEGUARD_LOAD_API_KEY verified in env (length=' + str(len(k)) + ')')"
+
+          echo "=== Verify ingestion endpoint + authentication preflight (POST /api/v1/calls) ==="
+          preflight_id="locust-preflight-$(date +%s)"
+          http_code=$(curl -sS -o /tmp/preflight_call.json -w "%{http_code}" \
+            -X POST "http://127.0.0.1:8000/api/v1/calls" \
+            -H "Content-Type: application/json" \
+            -H "X-API-Key: ${VOICEGUARD_LOAD_API_KEY}" \
+            -H "Idempotency-Key: ${preflight_id}" \
+            -d "{\"external_call_id\":\"${preflight_id}\",\"agent_id\":\"load-preflight\",\"conversation_timestamp\":\"2026-12-06T12:00:00Z\",\"source_type\":\"transcript\",\"language\":\"en\",\"transcript\":{\"language\":\"en\",\"segments\":[{\"speaker\":\"agent\",\"start_ms\":0,\"end_ms\":1000,\"text\":\"Preflight authentication check.\"}]}}")
+          cat /tmp/preflight_call.json
+          echo ""
+          echo "Preflight HTTP status: ${http_code}"
+          test "$http_code" -eq 201
+
           echo "=== Locust Stage 1: Warm-up (5 users, 10s) ==="
-          locust -f benchmarks/locustfile.py \
-            --host http://localhost:8000 \
+          python -m locust -f benchmarks/locustfile.py \
+            --host http://127.0.0.1:8000 \
             --headless -u 5 -r 1 -t 10s \
+            --stop-timeout 5 \
+            --csv=/tmp/locust_stage1 \
             --only-summary \
             --exit-code-on-error 1
 
           echo "=== Locust Stage 2: Controlled Load (20 users, 15s) ==="
-          locust -f benchmarks/locustfile.py \
-            --host http://localhost:8000 \
+          python -m locust -f benchmarks/locustfile.py \
+            --host http://127.0.0.1:8000 \
             --headless -u 20 -r 5 -t 15s \
-            --csv=/tmp/locust_stats \
+            --stop-timeout 5 \
+            --csv=/tmp/locust_stage2 \
             --only-summary \
             --exit-code-on-error 1
 
+          echo "=== Locust Stage 1 CSV Stats ==="
+          cat /tmp/locust_stage1_stats.csv
           echo "=== Locust Stage 2 CSV Stats ==="
-          cat /tmp/locust_stats_stats.csv
+          cat /tmp/locust_stage2_stats.csv
+
+          echo "=== Assert Request Count > 0 and Extract Latency Metrics ==="
+          python - <<'PY'
+          import csv
+          for stage, path in [("stage1_5users_10s", "/tmp/locust_stage1_stats.csv"), ("stage2_20users_15s", "/tmp/locust_stage2_stats.csv")]:
+              with open(path, newline="", encoding="utf-8") as fh:
+                  rows = list(csv.DictReader(fh))
+              assert rows, f"{stage}: CSV has no data rows"
+              endpoint_rows = [r for r in rows if r.get("Name") != "Aggregated"]
+              agg_rows = [r for r in rows if r.get("Name") == "Aggregated"]
+              assert endpoint_rows, f"{stage}: no endpoint request rows recorded: {rows}"
+              assert agg_rows, f"{stage}: missing Aggregated row: {rows}"
+              agg = agg_rows[0]
+              req_count = int(agg["Request Count"])
+              fail_count = int(agg["Failure Count"])
+              assert req_count > 0, f"{stage}: expected Request Count > 0, got {req_count}"
+              assert fail_count == 0, f"{stage}: expected Failure Count == 0, got {fail_count}"
+              fail_rate = (fail_count / req_count) * 100.0
+              print(
+                  f"{stage}: requests={req_count} failures={fail_count} failure_rate={fail_rate:.2f}% "
+                  f"avg_ms={float(agg['Average Response Time']):.2f} median_ms={agg['Median Response Time']} "
+                  f"p95_ms={agg['95%']} rps={float(agg['Requests/s']):.2f}"
+              )
+          PY
 
       - name: Capture container logs on failure
         if: failure()
