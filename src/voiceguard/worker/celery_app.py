@@ -21,4 +21,10 @@ celery_app.conf.update(
     enable_utc=True,
     task_acks_late=True,
     worker_prefetch_multiplier=1,
+    beat_schedule={
+        "recover-pending-jobs": {
+            "task": "voiceguard.dispatch_pending_jobs",
+            "schedule": 60.0,
+        }
+    },
 )

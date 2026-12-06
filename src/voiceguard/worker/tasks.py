@@ -12,10 +12,10 @@ import hmac
 import json
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from voiceguard.core.config import get_settings
@@ -78,17 +78,43 @@ def dispatch_single_job(
     job: ProcessingJob,
     dispatcher: JobDispatcher,
 ) -> bool:
-    """Attempt to dispatch a committed ProcessingJob and persist the outcome.
+    """Attempt to dispatch a committed ProcessingJob using atomic CAS ownership.
 
-    Returns True if enqueued successfully, False if dispatch failed.
+    Returns True if enqueued successfully or already claimed/dispatched,
+    False if broker dispatch failed.
     """
-    if job.status in (JobStatus.ENQUEUED.value, JobStatus.COMPLETED.value) and job.queue_task_id:
+    if job.status in (
+        JobStatus.ENQUEUED.value,
+        JobStatus.RUNNING.value,
+        JobStatus.COMPLETED.value,
+    ):
         return True
+
+    claim_token = f"claiming:{uuid.uuid4()}"
+    claim_stmt = (
+        update(ProcessingJob)
+        .where(
+            ProcessingJob.id == job.id,
+            ProcessingJob.status.in_(
+                [JobStatus.PENDING_DISPATCH.value, JobStatus.ENQUEUE_FAILED.value]
+            ),
+            ProcessingJob.queue_task_id.is_(None),
+        )
+        .values(queue_task_id=claim_token)
+    )
+    claim_res = session.execute(claim_stmt)
+    if claim_res.rowcount != 1:
+        session.rollback()
+        session.refresh(job)
+        return job.status != JobStatus.ENQUEUE_FAILED.value
+    session.commit()
+    session.refresh(job)
 
     try:
         task_id = dispatcher.dispatch(job.id, job.job_type)
     except Exception as exc:
         job.status = JobStatus.ENQUEUE_FAILED.value
+        job.queue_task_id = None
         job.attempts += 1
         job.error_code = type(exc).__name__
         job.error_message = str(exc)[:500]
@@ -148,15 +174,26 @@ def dispatch_pending_jobs(
     session: Session,
     dispatcher: JobDispatcher,
     limit: int = 100,
+    stale_pending_seconds: int | None = None,
 ) -> dict[str, int]:
-    """Recover and dispatch committed jobs left in pending_dispatch or enqueue_failed."""
+    """Recover enqueue_failed jobs and stale pending_dispatch crash-gap jobs."""
+    resolved_stale = (
+        get_settings().stale_pending_dispatch_seconds
+        if stale_pending_seconds is None
+        else stale_pending_seconds
+    )
+    stale_cutoff = _utcnow() - timedelta(seconds=resolved_stale)
+
     stmt = (
         select(ProcessingJob)
         .where(
-            ProcessingJob.status.in_(
-                [JobStatus.PENDING_DISPATCH.value, JobStatus.ENQUEUE_FAILED.value]
+            or_(
+                ProcessingJob.status == JobStatus.ENQUEUE_FAILED.value,
+                (ProcessingJob.status == JobStatus.PENDING_DISPATCH.value)
+                & (ProcessingJob.created_at <= stale_cutoff),
             ),
             ProcessingJob.attempts < ProcessingJob.max_attempts,
+            ProcessingJob.queue_task_id.is_(None),
         )
         .order_by(ProcessingJob.created_at.asc())
         .limit(limit)
@@ -220,21 +257,49 @@ def execute_processing_job(
     storage_backend: AudioStorageBackend | None = None,
     dispatcher: JobDispatcher | None = None,
 ) -> dict[str, Any]:
-    """Idempotent job handler supporting Phase 3 evaluation & Phase 6 transcription."""
+    """Atomic CAS-claimed idempotent job handler for Phase 3 evaluation & Phase 6 transcription."""
     settings = get_settings()
     with session_factory() as session:
+        now = _utcnow()
+        claim_stmt = (
+            update(ProcessingJob)
+            .where(
+                ProcessingJob.id == job_id,
+                ProcessingJob.status.in_(
+                    [JobStatus.PENDING_DISPATCH.value, JobStatus.ENQUEUED.value]
+                ),
+            )
+            .values(
+                status=JobStatus.RUNNING.value,
+                attempts=ProcessingJob.attempts + 1,
+                started_at=func.coalesce(ProcessingJob.started_at, now),
+            )
+        )
+        claim_res = session.execute(claim_stmt)
+        if claim_res.rowcount != 1:
+            session.rollback()
+            existing = session.get(ProcessingJob, job_id)
+            if existing is None:
+                return {"status": "not_found", "job_id": str(job_id)}
+            if existing.status == JobStatus.COMPLETED.value:
+                return {"status": "already_completed", "job_id": str(existing.id)}
+            if existing.status == JobStatus.RUNNING.value:
+                return {"status": "already_running", "job_id": str(existing.id)}
+            return {
+                "status": "not_claimable",
+                "job_id": str(existing.id),
+                "job_status": existing.status,
+            }
+
+        session.commit()
         job = session.get(ProcessingJob, job_id)
         if job is None:
             return {"status": "not_found", "job_id": str(job_id)}
-
-        if job.status == JobStatus.COMPLETED.value:
-            return {"status": "already_completed", "job_id": str(job.id)}
 
         call = session.get(Call, job.call_id)
         if call is None:
             return {"status": "call_not_found", "job_id": str(job.id)}
 
-        now = _utcnow()
         if job.created_at is not None:
             created_utc = (
                 job.created_at.replace(tzinfo=UTC)
@@ -246,9 +311,6 @@ def execute_processing_job(
                 {"job_type": job.job_type},
             )
 
-        job.status = JobStatus.RUNNING.value
-        job.attempts += 1
-        job.started_at = job.started_at or now
         call.status = CallStatus.PROCESSING.value
         session.add(
             AuditLog(
@@ -502,6 +564,9 @@ def process_ingestion_job(self: Any, job_id_str: str) -> dict[str, Any]:
                     session.add(
                         AuditLog(
                             call_id=call.id,
+                            processing_job_id=job.id,
+                            entity_type="processing_job",
+                            entity_id=job.id,
                             trace_id=call.trace_id,
                             event_type=AuditEventType.JOB_FAILED.value,
                             actor="worker.ingestion",
@@ -513,6 +578,21 @@ def process_ingestion_job(self: Any, job_id_str: str) -> dict[str, Any]:
                     )
                 session.commit()
                 return {"status": "failed", "job_id": str(job.id)}
+
+            # Reset RUNNING -> ENQUEUED so Celery's scheduled retry can re-claim via CAS.
+            session.execute(
+                update(ProcessingJob)
+                .where(
+                    ProcessingJob.id == job_id,
+                    ProcessingJob.status == JobStatus.RUNNING.value,
+                )
+                .values(
+                    status=JobStatus.ENQUEUED.value,
+                    error_code=type(exc).__name__,
+                    error_message=str(exc)[:500],
+                )
+            )
+            session.commit()
 
         raise self.retry(
             exc=exc,
